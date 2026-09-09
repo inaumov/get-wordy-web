@@ -242,6 +242,18 @@ public class ClassController {
                 .build();
     }
 
+    @DeleteMapping(value = "/{classId}/vocabularies/{vocabId}")
+    public ResponseEntity<Void> removeVocabulary(Principal user,
+                                                 @PathVariable("classId") String classId,
+                                                 @PathVariable("vocabId") int vocabId) {
+        LOG.info("Deleting a vocabulary id {} from a class id = {}, user = {}", vocabId, classId, user.getName());
+
+        vocabularyService.deleteVocabulary(createClassOwnerId(classId), vocabId);
+        return ResponseEntity
+                .noContent()
+                .build();
+    }
+
     @PostMapping(value = "/{classId}/vocabularies/{vocabId}/words")
     public ResponseEntity<WordResponse> addToVocabulary(Principal user,
                                                         @PathVariable("classId") String classId,

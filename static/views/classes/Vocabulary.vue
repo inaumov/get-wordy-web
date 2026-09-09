@@ -2,12 +2,15 @@
 import Search from "@/components/Search.vue";
 import RenameModal from "@/components/modal/RenameModal.vue";
 import WordsheetTable from "@/components/classes/WordsheetTable.vue";
+import DeleteModal from "@/components/modal/DeleteModal.vue";
+
 import {
   getVocabulary,
   updateVocabularyName,
+  shareVocabulary,
+  deleteVocabulary,
   addToVocabulary,
-  removeFromVocabulary,
-  updateActivation
+  removeFromVocabulary
 } from '@/js/classes-api.js';
 import {formatDateTime} from "@/js/utils.js";
 
@@ -15,6 +18,7 @@ export default {
   components: {
     Search,
     RenameModal,
+    DeleteModal,
     WordsheetTable
   },
   props: ['classId', 'vocabId'],
@@ -23,7 +27,8 @@ export default {
       name: '',
       isShared: false,
       wordsList: [],
-      updateTime: ''
+      updateTime: '',
+      deleted: false
     }
   },
   methods: {
@@ -39,6 +44,10 @@ export default {
     openRenameModal() {
       this.$refs.renameModal.open();
     },
+    openDeleteModal() {
+      this.$refs.deleteModal.open();
+    },
+
     async renameVocabulary(newName) {
       let response = await updateVocabularyName(this.classId, this.vocabId, newName);
       if (response.ok) {
@@ -51,14 +60,19 @@ export default {
       }
     },
     async deleteVocabulary() {
-      // todo delete vocabulary implementation
+      let response = await deleteVocabulary(this.classId, this.vocabId);
+      if (response.ok) {
+        this.deleted = true;
+      } else {
+        alert("Error");
+      }
     },
     async addToLibrary() {
       // todo save vocabulary as theme into library
     },
-    async updateActivation() {
+    async shareAction() {
       const newVal = !this.isShared;
-      let response = await updateActivation(this.classId, this.vocabId, newVal);
+      let response = await shareVocabulary(this.classId, this.vocabId, newVal);
       if (response.ok) {
         this.isShared = newVal; // update model
         console.log('Is_shared flag has been changed to:', newVal, ', for vocabulary id =', this.vocabId);
@@ -178,7 +192,7 @@ export default {
             </li>
 
             <li>
-              <a class="dropdown-item" style="color: firebrick" href="#" @click.prevent="deleteVocabulary">
+              <a class="dropdown-item" style="color: firebrick" href="#" @click.prevent="openDeleteModal">
                 Delete
               </a>
             </li>
@@ -211,7 +225,7 @@ export default {
 
     <!-- submit -->
     <div class="d-flex justify-content-end p-4">
-        <button type="button" class="btn btn-primary border btn-md" v-on:click="updateActivation()"
+        <button type="button" class="btn btn-primary border btn-md" v-on:click="shareAction()"
         :disabled="hasNoWords">
           {{ this.isShared === false ? 'Share' : 'Stop sharing' }}
         </button>
@@ -222,6 +236,13 @@ export default {
         modal-name="vocabulary"
         :current-name="this.name"
         :on-submit="renameVocabulary"
+    />
+
+    <DeleteModal
+        ref="deleteModal"
+        modal-name="vocabulary"
+        :item-name="this.name"
+        :on-submit="deleteVocabulary"
     />
 
   </div>

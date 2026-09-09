@@ -68,11 +68,17 @@ export function updateVocabularyName(classId, vocabularyId, name) {
     }).catch(handleError);
 }
 
-export function updateActivation(classId, vocabularyId, isShared) {
+export function shareVocabulary(classId, vocabularyId, isShared) {
     return fetch(`${classAPI}/${classId}/vocabularies/${vocabularyId}`, {
         method: 'PATCH',
         headers: jsonHeaders,
         body: JSON.stringify({isShared})
+    }).catch(handleError);
+}
+
+export function deleteVocabulary(classId, vocabularyId) {
+    return fetch(`${classAPI}/${classId}/vocabularies/${vocabularyId}`, {
+        method: 'DELETE'
     }).catch(handleError);
 }
 
