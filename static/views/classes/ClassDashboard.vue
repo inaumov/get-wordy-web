@@ -1,6 +1,5 @@
 <script>
 import EditClass from "./EditClass.vue";
-import Actions from "./NewVocabularyActions.vue";
 import Participants from "./Participants.vue";
 import Vocabularies from "@/views/classes/ClassVocabularies.vue";
 import {classActivation, deleteClass, getClass} from "@/js/classes-api.js";
@@ -10,7 +9,7 @@ import {useRouter} from "vue-router";
 export default {
   props: ['classId', 'day'],
   name: "ClassDetails",
-  components: {ClassInfoCard, Vocabularies, Actions, EditClass, Participants},
+  components: {ClassInfoCard, Vocabularies, EditClass, Participants},
   setup() {
     let router = useRouter();
     return {router}
@@ -85,7 +84,6 @@ export default {
 
   <div v-if="!this.isEditMode" class="p-4">
     <!-- Page Content -->
-    <Actions class="pb-5" v-bind="{classId: this.classId}"/>
     <div class="d-flex gap-5">
       <!-- Left column: 70% -->
       <Vocabularies class="flex-grow-1" style="flex-basis: 70%;" v-bind="{classId: this.classId}"/>

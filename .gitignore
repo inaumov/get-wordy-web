@@ -1,6 +1,7 @@
 # Compiled source #
 ###################
 *.class
+src/main/resources/static/
 
 # Package Files #
 ###################

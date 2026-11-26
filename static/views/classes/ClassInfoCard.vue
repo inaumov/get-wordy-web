@@ -1,7 +1,9 @@
 <script>
 import {dateHappened, formatTimeSlot, getFullDayName} from "@/js/utils.js";
+import AddVocabularyModal from "@/components/modal/AddVocabularyModal.vue";
 
 export default {
+  components: {AddVocabularyModal},
   props: {
     classInfo: {
       type: Object,
@@ -20,8 +22,34 @@ export default {
     },
     deleteClass() {
       this.$emit('delete', this.classInfo);
+    },
+    openAddVocabularyModal() {
+      this.$refs.addVocabularyModal.open();
+    },
+    handleVocabularySource(type) {
+      switch (type) {
+        case 'manually':
+          this.$refs.createModal.open();
+          break;
+
+        case 'library':
+          this.$refs.libraryModal.open();
+          break;
+
+        case 'pdf':
+          this.$refs.pdfModal.open();
+          break;
+
+        case 'youtube':
+          this.$refs.youtubeModal.open();
+          break;
+
+        case 'external':
+          this.$refs.externalModal.open();
+          break;
+      }
     }
-  },
+  }
 };
 </script>
 
@@ -61,24 +89,38 @@ export default {
       <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown">
         Actions
       </button>
+      <!-- Class actions -->
       <ul class="dropdown-menu">
         <li>
           <a class="dropdown-item" href="#" @click="editClass">
-            Edit
+            Edit Class
           </a>
         </li>
         <li>
           <a class="dropdown-item" href="#" @click="updateActivation">
-            {{ classInfo.isActive ? 'Disable' : 'Enable' }}
+            {{ classInfo.isActive ? 'Disable' : 'Enable' }} Class
           </a>
         </li>
         <li>
           <a class="dropdown-item" style="color: firebrick" href="#" @click="deleteClass">
-            Delete
+            Delete Class
+          </a>
+        </li>
+        <li>
+          <hr class="dropdown-divider">
+        </li>
+        <!-- Vocabulary actions -->
+        <li>
+          <a class="dropdown-item" href="#" @click.prevent="openAddVocabularyModal">
+            Add vocabulary
           </a>
         </li>
       </ul>
     </div>
+    <AddVocabularyModal
+        ref="addVocabularyModal"
+        @select="handleVocabularySource"
+    />
   </div>
 </template>
 

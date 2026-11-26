@@ -1,9 +1,11 @@
 <script>
 import {getVocabularies} from '@/js/classes-api.js';
 import {formatDateTime} from "@/js/utils.js";
+import AddVocabularyModal from "@/components/modal/AddVocabularyModal.vue";
 
 export default {
   name: 'ClassVocabularies',
+  components: {AddVocabularyModal},
   props: ['classId'],
   data() {
     return {
@@ -14,6 +16,9 @@ export default {
     async getData() {
       const response = await getVocabularies(this.classId);
       this.vocabularies = await response.json();
+    },
+    openAddVocabularyModal() {
+      this.$refs.addVocabularyModal.open();
     },
     formatDateTime
   },
@@ -30,8 +35,21 @@ export default {
 
 <template>
   <div>
-    <h5 class="pb-2 border-bottom">Vocabularies</h5>
-    <ul v-if="hasVocabs" class="pt-2 list-group spaced-items" id="vocabularies">
+
+    <div class="pb-2 border-bottom d-flex align-items-center justify-content-between">
+      <h5 class="mb-0">Vocabularies</h5>
+      <button
+          type="button"
+          class="btn btn-link btn-sm p-0 text-body text-decoration-none"
+          v-on:click="openAddVocabularyModal()"
+          title="Add vocabulary"
+      >
+        <i class="bi bi-plus"></i>
+        Add vocabulary
+      </button>
+    </div>
+
+    <ul v-if="hasVocabs" class="pt-3 list-group spaced-items" id="vocabularies">
 
       <li
           v-for="vocabulary in vocabularies"
@@ -66,6 +84,12 @@ export default {
     <div v-else class="d-flex justify-content-center p-5">
       <p class="lead">Loading vocabularies for the class...</p>
     </div>
+
+    <AddVocabularyModal
+        ref="addVocabularyModal"
+        @select="handleVocabularySource"
+    />
+
   </div>
 </template>
 
