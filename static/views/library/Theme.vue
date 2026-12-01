@@ -19,6 +19,17 @@ import {
   removeCandidateWord
 } from "@/js/themes-api.js";
 
+const STATUS_LABELS = {
+  NEW: 'New',
+  GENERATING: 'Generating',
+  DRAFT: 'Draft',
+  CONFIRMED: 'Confirmed',
+  PROCESSING: 'Processing',
+  READY: 'Ready',
+  DRAFT_FAILED: 'Draft generation failed',
+  POPULATION_FAILED: 'Population failed'
+};
+
 export default {
   components: {
     RenameModal,
@@ -36,7 +47,10 @@ export default {
       words: [],
       candidateWords: [],
       confirmed: false,
-      deleted: false
+      deleted: false,
+      polling: false,
+      statusPollingError: false,
+      statusLabels: STATUS_LABELS
     };
   },
 
@@ -46,7 +60,7 @@ export default {
     },
 
     isEmpty() {
-      return this.theme.status === "NEW" //|| this.theme.wordsTotal === 0;
+      return this.theme.status === "NEW";
     },
 
     isGenerating() {
@@ -69,8 +83,12 @@ export default {
       return this.theme.status === "READY";
     },
 
-    isFailed() {
-      return this.theme.status === "FAILED";
+    isDraftGenerationFailed() {
+      return this.theme.status === "DRAFT_FAILED";
+    },
+
+    isPopulationFailed() {
+      return this.theme.status === "POPULATION_FAILED";
     }
   },
 
@@ -80,15 +98,24 @@ export default {
 
     async getData() {
       const response = await fetchTheme(this.themeId);
+      if (!response.ok) {
+        throw new Error(`Failed to load theme status: ${response.status}`);
+      }
       this.theme = await response.json();
 
       if (this.theme.status === "READY") {
         const wordsResponse = await getWords(this.themeId);
+        if (!wordsResponse.ok) {
+          throw new Error(`Failed to load theme words: ${wordsResponse.status}`);
+        }
         this.words = await wordsResponse.json();
       }
 
       if (this.theme.status === "DRAFT") {
         const candidateWordsResponse = await getDraft(this.themeId);
+        if (!candidateWordsResponse.ok) {
+          throw new Error(`Failed to load candidate words: ${candidateWordsResponse.status}`);
+        }
         this.candidateWords = await candidateWordsResponse.json();
       }
     },
@@ -97,9 +124,19 @@ export default {
       const response = await generateTheme(this.themeId, candidatesLimit);
       if (response.ok) {
         this.theme.status = "GENERATING" // to show spinner immediately
-        await this.pollThemeStatus();
+        await this.pollThemeStatus(["DRAFT", "DRAFT_FAILED"]);
       } else {
         alert("Error");
+      }
+    },
+
+    async retryDraftGeneration() {
+      const response = await generateTheme(this.themeId);
+      if (response.ok) {
+        this.theme.status = "GENERATING";
+        await this.pollThemeStatus(["DRAFT", "DRAFT_FAILED"]);
+      } else {
+        alert("Unable to retry candidate generation");
       }
     },
 
@@ -108,9 +145,20 @@ export default {
       if (response.ok) {
         this.confirmed = true;
         this.theme.status = "CONFIRMED" // to show message immediately
-        await this.pollThemeStatus();
+        await this.pollThemeStatus(["READY", "POPULATION_FAILED"]);
       } else {
         alert("Error");
+      }
+    },
+
+    async retryPopulation() {
+      const response = await confirmTheme(this.themeId);
+      if (response.ok) {
+        this.confirmed = true;
+        this.theme.status = "CONFIRMED";
+        await this.pollThemeStatus(["READY", "POPULATION_FAILED"]);
+      } else {
+        alert("Unable to retry vocabulary population");
       }
     },
 
@@ -186,20 +234,87 @@ export default {
       });
     },
 
-    async pollThemeStatus() {
-      const interval = setInterval(async () => {
-        const response = await fetchTheme(this.themeId);
-        this.theme = await response.json();
-        if (this.theme.status !== "GENERATING") {
-          clearInterval(interval);
-          await this.getData();
+    async pollThemeStatus(terminalStatuses) {
+      if (this.polling) {
+        return;
+      }
+
+      this.polling = true;
+      this.statusPollingError = false;
+
+      try {
+        while (this.polling) {
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          if (!this.polling) {
+            break;
+          }
+
+          try {
+            const response = await fetchTheme(this.themeId);
+            if (!this.polling) {
+              break;
+            }
+            if (!response.ok) {
+              this.statusPollingError = true;
+              console.error("Unable to retrieve theme status. Retrying. Response.status =", response.status);
+              continue;
+            }
+
+            const updatedTheme = await response.json();
+            if (!this.polling) {
+              break;
+            }
+            this.theme = updatedTheme;
+            this.statusPollingError = false;
+
+            if (terminalStatuses.includes(updatedTheme.status)) {
+              await this.getData();
+              if (!this.polling) {
+                break;
+              }
+              if (this.theme.status === updatedTheme.status) {
+                break;
+              }
+            }
+          } catch (error) {
+            if (!this.polling) {
+              break;
+            }
+            this.statusPollingError = true;
+            console.error("Unable to retrieve theme status. Retrying.", error);
+          }
         }
-      }, 3000);
+      } finally {
+        this.polling = false;
+      }
+    },
+
+    resumeThemePolling() {
+      if (this.theme.status === "GENERATING") {
+        this.pollThemeStatus(["DRAFT", "DRAFT_FAILED"]);
+      } else if (["CONFIRMED", "PROCESSING"].includes(this.theme.status)) {
+        this.pollThemeStatus(["READY", "POPULATION_FAILED"]);
+      }
+    },
+
+    stopThemePolling() {
+      this.polling = false;
     }
   },
 
-  mounted() {
-    this.getData();
+  async mounted() {
+    try {
+      await this.getData();
+      this.resumeThemePolling();
+    } catch (error) {
+      this.statusPollingError = true;
+      console.error("Unable to load theme. Retrying status retrieval.", error);
+      await this.pollThemeStatus(["NEW", "DRAFT", "READY", "DRAFT_FAILED", "POPULATION_FAILED"]);
+    }
+  },
+
+  beforeUnmount() {
+    this.stopThemePolling();
   }
 };
 </script>
@@ -212,6 +327,10 @@ export default {
 
   <div class="p-4">
 
+    <p v-if="statusPollingError" class="alert alert-warning" role="status">
+      Unable to refresh theme status. Retrying...
+    </p>
+
     <div class="d-flex justify-content-between align-items-start pb-5">
 
       <div class="theme-card p-3 rounded w-75">
@@ -220,10 +339,13 @@ export default {
           <span class="name">{{ theme.name }}</span>
           <!-- theme status -->
           <span v-if="theme.status === 'READY'" class="text-success">
-            <i class="bi bi-dot"></i>{{ theme.status }}
+            <i class="bi bi-dot"></i>Ready
           </span>
-          <span v-else class="text-secondary">
-            <i class="bi bi-dot"></i>{{ theme.status }}
+          <span v-else-if="theme.status.includes('_FAILED')" class="text-danger">
+            <i class="bi bi-dot"></i>{{ statusLabels[theme.status] || theme.status }}
+          </span>
+          <span v-else>
+            <i class="bi bi-dot"></i>{{ statusLabels[theme.status] || theme.status }}
           </span>
         </div>
         <!-- words total -->
@@ -403,28 +525,49 @@ export default {
       </div>
     </template>
 
-    <template v-if="isFailed">
+    <template v-if="isDraftGenerationFailed">
       <div class="empty-state">
         <i
             class="bi bi-exclamation-octagon text-danger empty-icon">
         </i>
         <h5 class="mt-3">
-          Generation failed
+          Draft generation failed
         </h5>
         <p class="text-muted text-center">
-          We couldn't generate candidate words for this theme.
-          Please try again.
+          Candidate words could not be generated. Retry will use the same candidates count.
         </p>
         <div class="d-flex gap-2 mt-2">
           <button
               class="btn btn-primary"
-              @click="generateThemeAction">
+              @click="retryDraftGeneration">
             <i class="bi bi-arrow-clockwise"></i>
             Try again
           </button>
           <button
               class="btn btn-outline-danger"
               @click="deleteThemeAction">
+            <i class="bi bi-trash"></i>
+            Delete
+          </button>
+        </div>
+      </div>
+    </template>
+
+    <template v-if="isPopulationFailed">
+      <div class="empty-state">
+        <i class="bi bi-exclamation-octagon text-danger empty-icon"></i>
+        <h5 class="mt-3">
+          Vocabulary preparation failed
+        </h5>
+        <p class="text-muted text-center">
+          Retry to continue populating this vocabulary.
+        </p>
+        <div class="d-flex gap-2 mt-2">
+          <button class="btn btn-primary" @click="retryPopulation">
+            <i class="bi bi-arrow-clockwise"></i>
+            Try again
+          </button>
+          <button class="btn btn-outline-danger" @click="deleteThemeAction">
             <i class="bi bi-trash"></i>
             Delete
           </button>

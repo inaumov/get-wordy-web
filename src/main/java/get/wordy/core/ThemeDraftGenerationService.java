@@ -34,7 +34,12 @@ public class ThemeDraftGenerationService {
             saveDraft(ownerId, themeId, candidateWords);
         } catch (Exception ex) {
             log.error("Draft generation failed for theme={}", themeId, ex);
-            themeService.updateThemeStatus(ownerId, themeId, ThemeStatus.FAILED);
+            try {
+                themeService.updateThemeStatus(ownerId, themeId, ThemeStatus.DRAFT_FAILED);
+            } catch (Exception statusUpdateException) {
+                ex.addSuppressed(statusUpdateException);
+                log.error("Failed to mark theme={} as DRAFT_FAILED", themeId, statusUpdateException);
+            }
         }
     }
 

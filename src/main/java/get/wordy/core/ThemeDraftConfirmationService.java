@@ -54,12 +54,18 @@ public class ThemeDraftConfirmationService {
                     .map(ExistingWordLookup::id)
                     .toList();
 
-            themeService.addWordsToTheme(ownerId, themeId, wordIds);
+            themeServiceWrapper.addMissingWordsToTheme(ownerId, themeId, wordIds);
             themeService.updateThemeStatus(ownerId, themeId, ThemeStatus.READY);
             log.info("Theme={} has been confirmed", themeId);
         } catch (Exception ex) {
             log.error("Theme confirmation failed for theme={}", themeId, ex);
-            throw new ServerErrorException("Theme confirmation failed for theme", ex);
+            try {
+                themeService.updateThemeStatus(ownerId, themeId, ThemeStatus.POPULATION_FAILED);
+            } catch (Exception statusUpdateException) {
+                ex.addSuppressed(statusUpdateException);
+                log.error("Failed to mark theme={} as POPULATION_FAILED after confirmation error", themeId, statusUpdateException);
+            }
+            throw new ServerErrorException("Theme population failed for theme=" + themeId, ex);
         }
     }
 

@@ -148,9 +148,9 @@ public class ThemeController {
     @PostMapping("/{themeId}/generate-draft")
     public ResponseEntity<ThemeResponse> generateDraft(Principal user,
                                                        @PathVariable int themeId,
-                                                       @RequestParam(value = "candidatesLimit", required = false, defaultValue = "5") int candidatesLimit) {
+                                                       @RequestParam(value = "candidatesLimit", required = false) Integer candidatesLimit) {
         OwnerId ownerId = createUserOwnerId(user);
-        log.info("Requested to generate {} words draft for themeId='{}', user='{}'", candidatesLimit, themeId, user.getName());
+        log.info("Requested draft generation for themeId='{}', candidatesLimit={}, user='{}'", themeId, candidatesLimit, user.getName());
         themeServiceWrapper.generateDraft(ownerId, themeId, candidatesLimit);
         return ResponseEntity.accepted().build();
     }

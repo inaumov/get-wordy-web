@@ -31,7 +31,8 @@ export function createTheme(themeName) {
 }
 
 export function generateTheme(themeId, candidatesLimit) {
-    return fetch(`${themesApi}/${themeId}/generate-draft?candidatesLimit=${candidatesLimit}`, {
+    const query = candidatesLimit == null ? "" : `?candidatesLimit=${candidatesLimit}`;
+    return fetch(`${themesApi}/${themeId}/generate-draft${query}`, {
         method: 'POST',
         headers: jsonHeaders
     })
