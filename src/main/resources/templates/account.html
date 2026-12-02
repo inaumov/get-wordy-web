@@ -8,11 +8,6 @@
         body {
             background-color: #f8f9fa; /* Light background color */
         }
-
-        .container {
-            margin-top: 100px; /* Center vertically */
-        }
-
         .form-switch .form-check-input:checked {
             background-color: #ff6f61; /* Lighter red when checked */
         }
@@ -23,6 +18,12 @@
 <body>
 
 <div th:if="${#authorization.expression('isAuthenticated()')}" class="container py-4">
+
+    <div class="my-3">
+        <a href="/" class="btn btn-secondary">
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to application
+        </a>
+    </div>
 
     <!-- Page Header -->
     <div class="text-center mb-4">
