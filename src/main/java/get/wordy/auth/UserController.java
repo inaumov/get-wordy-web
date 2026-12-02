@@ -2,9 +2,12 @@ package get.wordy.auth;
 
 import get.wordy.core.api.IClassAccessService;
 import get.wordy.core.api.bean.ClassViewerInfo;
+import get.wordy.school.SchoolService;
 import get.wordy.users.CustomUserDetails;
-import get.wordy.users.UserDto;
+import get.wordy.users.EmailAlreadyInUseException;
+import get.wordy.users.ProfileEditForm;
 import get.wordy.users.UserService;
+import get.wordy.users.UserProfile;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Objects;
 
 @Controller
 @RequestMapping("/users")
@@ -24,22 +28,58 @@ public class UserController {
 
     private final UserService userService;
     private final IClassAccessService classAccessService;
+    private final SchoolService schoolService;
 
-    public UserController(UserService userService, IClassAccessService classAccessService) {
+    public UserController(UserService userService, IClassAccessService classAccessService, SchoolService schoolService) {
         this.userService = userService;
         this.classAccessService = classAccessService;
+        this.schoolService = schoolService;
     }
 
     @PostMapping(value = "/profile", consumes = "application/x-www-form-urlencoded")
-    public String updateProfile(@Valid @ModelAttribute("userProfile") UserDto userDto,
+    public String updateProfile(@Valid @ModelAttribute("userProfile") ProfileEditForm profileForm,
                                 @AuthenticationPrincipal CustomUserDetails userDetails,
                                 BindingResult result,
                                 Model model) {
 
         log.info("Attempt to update account for user: {}", userDetails.getUsername());
-        UserDto savedUser = userService.saveUser(userDto);
+        boolean passwordProvided = profileForm.getPassword() != null && !profileForm.getPassword().isBlank();
+        boolean confirmationProvided = profileForm.getMatchingPassword() != null && !profileForm.getMatchingPassword().isBlank();
+        if ((passwordProvided || confirmationProvided)
+                && !Objects.equals(profileForm.getPassword(), profileForm.getMatchingPassword())) {
+            result.rejectValue("matchingPassword", "password.mismatch", "Passwords do not match");
+        }
 
+        if (!result.hasErrors()) {
+            try {
+                UserProfile savedProfile = userService.saveUser(profileForm, userDetails.getUsername());
+                profileForm.setFirstName(savedProfile.getFirstName());
+                profileForm.setLastName(savedProfile.getLastName());
+                profileForm.setEmail(savedProfile.getEmail());
+                model.addAttribute("profileUpdated", true);
+            } catch (EmailAlreadyInUseException exception) {
+                result.rejectValue("email", "email.in.use", "Email is already in use");
+            }
+        }
+
+        profileForm.setPassword(null);
+        profileForm.setMatchingPassword(null);
+        populateAccountModel(model, userDetails);
         return "account";
+    }
+
+    private void populateAccountModel(Model model, CustomUserDetails userDetails) {
+        Settings settings = userService.getSettings(userDetails.getUsername());
+        if (settings == null) {
+            settings = new Settings(5, true);
+        }
+        model.addAttribute("settings", settings);
+        if (userDetails.hasPermissionOrRole("P_MANAGE_CLASSES")) {
+            model.addAttribute("schoolInfo", schoolService.getSchoolInfoByOwner(userDetails.getUsername()));
+        }
+        if (userDetails.hasPermissionOrRole("P_SHARED_CLASS")) {
+            model.addAttribute("schoolInfo", schoolService.getSchoolInfoByViewer(userDetails.getUsername()));
+        }
     }
 
     @GetMapping("/my-classes")

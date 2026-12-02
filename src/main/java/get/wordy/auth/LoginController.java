@@ -2,6 +2,8 @@ package get.wordy.auth;
 
 import get.wordy.school.SchoolService;
 import get.wordy.users.CustomUserDetails;
+import get.wordy.users.ProfileEditForm;
+import get.wordy.users.UserProfile;
 import get.wordy.users.UserDto;
 import get.wordy.users.UserService;
 import lombok.extern.slf4j.Slf4j;
@@ -55,7 +57,12 @@ public class LoginController {
 
     @GetMapping("/account")
     public String account(Model model, @AuthenticationPrincipal CustomUserDetails userDetails) {
-        model.addAttribute("userProfile", userDetails);
+        UserProfile profile = userService.getProfile(userDetails.getUsername());
+        ProfileEditForm profileForm = new ProfileEditForm();
+        profileForm.setFirstName(profile.getFirstName());
+        profileForm.setLastName(profile.getLastName());
+        profileForm.setEmail(profile.getEmail());
+        model.addAttribute("userProfile", profileForm);
         Settings settings = userService.getSettings(userDetails.getUsername());
         if (settings == null) {
             settings = new Settings(5, true);  // ensure non-null

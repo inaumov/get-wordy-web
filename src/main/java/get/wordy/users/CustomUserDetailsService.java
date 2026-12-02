@@ -21,6 +21,8 @@ public class CustomUserDetailsService extends JdbcUserDetailsManager {
 
     private final String profileByUsernameQuery = "SELECT first_name,last_name,email FROM user_profiles WHERE username = ?";
     private final String createProfileSql = "INSERT INTO user_profiles VALUES (:username,:firstName,:lastName,:email)";
+    private final String updateProfileSql = "UPDATE user_profiles SET first_name = ?, last_name = ?, email = ? WHERE username = ?";
+    private final String updatePasswordSql = "UPDATE users SET password = ? WHERE username = ?";
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
     public CustomUserDetailsService(DataSource dataSource) {
@@ -71,6 +73,32 @@ public class CustomUserDetailsService extends JdbcUserDetailsManager {
                                 "email", userProfile.getEmail()
                         )
                 );
+    }
+
+    public boolean emailExistsForAnotherUser(String email, String username) {
+        Integer count = Objects.requireNonNull(getJdbcTemplate()).queryForObject(
+                "SELECT COUNT(*) FROM user_profiles WHERE email = ? AND username <> ?",
+                Integer.class,
+                email,
+                username
+        );
+        return count != null && count > 0;
+    }
+
+    public void updateUserProfile(UserProfile userProfile) {
+        int updated = Objects.requireNonNull(getJdbcTemplate()).update(
+                this.updateProfileSql,
+                userProfile.getFirstName(),
+                userProfile.getLastName(),
+                userProfile.getEmail(),
+                userProfile.getUsername()
+        );
+        Assert.isTrue(updated == 1, "Expected exactly one user profile to be updated");
+    }
+
+    public void updatePassword(String username, String encodedPassword) {
+        int updated = Objects.requireNonNull(getJdbcTemplate()).update(this.updatePasswordSql, encodedPassword, username);
+        Assert.isTrue(updated == 1, "Expected exactly one user password to be updated");
     }
 
     private void validateUserProfile(UserProfile user) {

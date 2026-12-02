@@ -8,6 +8,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DuplicateKeyException;
 
 import java.util.HashMap;
 import java.util.List;
@@ -59,8 +60,27 @@ public class UserService implements IUserService {
     }
 
     @Override
-    public UserDto saveUser(UserDto userDto) {
-        return null;
+    public UserProfile saveUser(ProfileEditForm profileForm, String username) {
+        if (userDetailsService.emailExistsForAnotherUser(profileForm.getEmail(), username)) {
+            throw new EmailAlreadyInUseException();
+        }
+
+        UserProfile profile = UserProfile.builder()
+                .username(username)
+                .firstName(profileForm.getFirstName())
+                .lastName(profileForm.getLastName())
+                .email(profileForm.getEmail())
+                .build();
+
+        try {
+            userDetailsService.updateUserProfile(profile);
+            if (profileForm.getPassword() != null && !profileForm.getPassword().isBlank()) {
+                userDetailsService.updatePassword(username, passwordEncoder.encode(profileForm.getPassword()));
+            }
+        } catch (DuplicateKeyException exception) {
+            throw new EmailAlreadyInUseException(exception);
+        }
+        return profile;
     }
 
     @Override
@@ -97,7 +117,7 @@ public class UserService implements IUserService {
 
     private UserDto mapToUserDto(CustomUserDetails user) {
         UserDto userDto = new UserDto();
-        userDto.setFirstName(userDto.getFirstName());
+        userDto.setFirstName(user.getFirstName());
         userDto.setLastName(user.getLastName());
         userDto.setEmail(user.getEmail());
         return userDto;
