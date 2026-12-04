@@ -1,5 +1,6 @@
 package get.wordy.auth;
 
+import get.wordy.core.api.IClassAccessService;
 import get.wordy.school.SchoolService;
 import get.wordy.users.CustomUserDetails;
 import get.wordy.users.ProfileEditForm;
@@ -20,10 +21,12 @@ public class LoginController {
 
     private final UserService userService;
     private final SchoolService schoolService;
+    private final IClassAccessService classAccessService;
 
-    public LoginController(UserService userService, SchoolService schoolService) {
+    public LoginController(UserService userService, SchoolService schoolService, IClassAccessService classAccessService) {
         this.userService = userService;
         this.schoolService = schoolService;
+        this.classAccessService = classAccessService;
     }
 
     @GetMapping("/login")
@@ -63,11 +66,9 @@ public class LoginController {
         profileForm.setLastName(profile.getLastName());
         profileForm.setEmail(profile.getEmail());
         model.addAttribute("userProfile", profileForm);
-        Settings settings = userService.getSettings(userDetails.getUsername());
-        if (settings == null) {
-            settings = new Settings(5, true);  // ensure non-null
-        }
-        model.addAttribute("settings", settings);
+        model.addAttribute("settings", userService.getSettings(userDetails.getUsername()));
+        model.addAttribute("hasClassAccess",
+                !classAccessService.getParticipantClasses(userDetails.getUsername()).isEmpty());
         if (userDetails.hasPermissionOrRole("P_MANAGE_CLASSES")) {
             model.addAttribute("schoolInfo", schoolService.getSchoolInfoByOwner(userDetails.getUsername()));
         }

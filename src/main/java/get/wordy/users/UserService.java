@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.dao.DuplicateKeyException;
 
-import java.util.HashMap;
 import java.util.List;
 
 @Slf4j
@@ -18,13 +17,19 @@ import java.util.List;
 @Transactional
 public class UserService implements IUserService {
 
+    private static final String CARDS_LIMIT_EXERCISE = "cardsLimitExercise";
+    private static final String SCHOOL_UPDATES_ENABLED = "schoolUpdatesEnabled";
+
     private final PasswordEncoder passwordEncoder;
     private final CustomUserDetailsService userDetailsService;
-    private final HashMap<String, Settings> userSettings = new HashMap<>();
+    private final UserSettingsDao userSettingsDao;
 
-    public UserService(PasswordEncoder passwordEncoder, CustomUserDetailsService userDetailsService) {
+    public UserService(PasswordEncoder passwordEncoder,
+                       CustomUserDetailsService userDetailsService,
+                       UserSettingsDao userSettingsDao) {
         this.passwordEncoder = passwordEncoder;
         this.userDetailsService = userDetailsService;
+        this.userSettingsDao = userSettingsDao;
     }
 
     @Override
@@ -102,13 +107,55 @@ public class UserService implements IUserService {
 
     @Override
     public Settings getSettings(String userId) {
-        return userSettings.get(userId);
+        var savedSettings = userSettingsDao.findByUsername(userId);
+        Settings defaults = Settings.defaults();
+        return new Settings(
+                parseCardsLimit(savedSettings.get(CARDS_LIMIT_EXERCISE), defaults.cardsLimitExercise()),
+                parseSchoolUpdatesEnabled(savedSettings.get(SCHOOL_UPDATES_ENABLED), defaults.schoolUpdatesEnabled())
+        );
     }
 
     @Override
-    public void updateSettings(String userId, Settings settings) {
+    public void updateSettings(String userId, Settings settings, boolean canUpdateSchoolPreference) {
         log.debug("Updating settings for the the user = {}. New settings: {}", userId, settings);
-        userSettings.put(userId, settings);
+        var savedSettings = userSettingsDao.findByUsername(userId);
+        Settings defaults = Settings.defaults();
+
+        int currentCardsLimit = parseCardsLimit(savedSettings.get(CARDS_LIMIT_EXERCISE), defaults.cardsLimitExercise());
+        if (settings.cardsLimitExercise() != currentCardsLimit || savedSettings.containsKey(CARDS_LIMIT_EXERCISE)) {
+            userSettingsDao.save(userId, CARDS_LIMIT_EXERCISE, String.valueOf(settings.cardsLimitExercise()));
+        }
+
+        String currentSchoolUpdatesValue = savedSettings.get(SCHOOL_UPDATES_ENABLED);
+        Boolean currentSchoolUpdates = parseSchoolUpdatesEnabled(currentSchoolUpdatesValue,
+                defaults.schoolUpdatesEnabled());
+        if (canUpdateSchoolPreference && settings.schoolUpdatesEnabled() != null
+                && (!settings.schoolUpdatesEnabled().equals(currentSchoolUpdates)
+                || currentSchoolUpdatesValue != null)) {
+            userSettingsDao.save(userId, SCHOOL_UPDATES_ENABLED, String.valueOf(settings.schoolUpdatesEnabled()));
+        }
+    }
+
+    private int parseCardsLimit(String value, int defaultValue) {
+        if (value == null) {
+            return defaultValue;
+        }
+        try {
+            int cardsLimit = Integer.parseInt(value);
+            return cardsLimit >= 1 && cardsLimit <= 100 ? cardsLimit : defaultValue;
+        } catch (NumberFormatException exception) {
+            return defaultValue;
+        }
+    }
+
+    private Boolean parseSchoolUpdatesEnabled(String value, Boolean defaultValue) {
+        if ("true".equalsIgnoreCase(value)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(value)) {
+            return false;
+        }
+        return defaultValue;
     }
 
     private boolean emailExists(String email) {

@@ -114,9 +114,12 @@
                         <label for="cardsLimit" class="mb-2 mb-sm-0 me-sm-3 fw-semibold">Max cards per exercise:</label>
                         <input class="form-control w-auto" type="number" id="cardsLimit" name="cardsLimitExercise"
                                th:field="*{cardsLimitExercise}" step="1" min="1" max="100"/>
+                        <div class="text-danger small mt-1" th:if="${#fields.hasErrors('cardsLimitExercise')}"
+                             th:errors="*{cardsLimitExercise}"></div>
                     </div>
 
-                    <div class="border rounded bg-light p-3 mb-3 d-flex align-items-center justify-content-between flex-wrap">
+                    <div th:if="${hasClassAccess}"
+                         class="border rounded bg-light p-3 mb-3 d-flex align-items-center justify-content-between flex-wrap">
                         <div class="me-sm-3 mb-2 mb-sm-0">
                             <p class="mb-1 fw-semibold">School updates</p>
                             <small class="text-muted">New dictionaries syncs and updates.</small>

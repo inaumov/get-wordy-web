@@ -81,7 +81,7 @@ async function loadPermissions() {
 /**
  * @typedef {Object} Settings
  * @property {number} cardsLimitExercise
- * @property {boolean} schoolUpdatesEnabled
+ * @property {boolean} [schoolUpdatesEnabled]
  */
 
 /**
@@ -89,6 +89,8 @@ async function loadPermissions() {
  */
 async function loadUserSettings() {
     try {
+        // Ensure accounts without a saved setting and fetch failures use the backend default.
+        localStorage.setItem("cardsLimitExercise", "5");
         const response = await fetch(usersAPI + "/settings", {
             method: 'GET',
             credentials: 'include', // include cookies in the request,
@@ -100,9 +102,10 @@ async function loadUserSettings() {
             /** @type {Settings} */
             const data = await response.json();
 
-            if (data?.cardsLimitExercise) {
-                localStorage.setItem("cardsLimitExercise", data.cardsLimitExercise);
-                console.log("Cards limit:", data.cardsLimitExercise);
+            const cardsLimitExercise = Number(data?.cardsLimitExercise);
+            if (Number.isInteger(cardsLimitExercise)) {
+                localStorage.setItem("cardsLimitExercise", String(cardsLimitExercise));
+                console.log("Cards limit exercise:", cardsLimitExercise);
             }
         }
     } catch (err) {

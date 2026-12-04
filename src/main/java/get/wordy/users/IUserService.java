@@ -14,7 +14,7 @@ public interface IUserService {
 
     List<UserDto> findAllUsers();
 
-    void updateSettings(String userId, Settings settings);
+    void updateSettings(String userId, Settings settings, boolean canUpdateSchoolPreference);
 
     Settings getSettings(String userId);
 

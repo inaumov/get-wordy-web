@@ -1,6 +1,7 @@
 package get.wordy.auth;
 
 import get.wordy.school.SchoolService;
+import get.wordy.core.api.IClassAccessService;
 import get.wordy.users.UserProfile;
 import get.wordy.users.UserService;
 import lombok.extern.slf4j.Slf4j;
@@ -16,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 @Slf4j
 @Controller
@@ -25,10 +25,12 @@ public class AuthController {
 
     private final UserService userService;
     private final SchoolService schoolService;
+    private final IClassAccessService classAccessService;
 
-    public AuthController(UserService userService, SchoolService schoolService) {
+    public AuthController(UserService userService, SchoolService schoolService, IClassAccessService classAccessService) {
         this.userService = userService;
         this.schoolService = schoolService;
+        this.classAccessService = classAccessService;
     }
 
     @GetMapping("/auth/status")
@@ -67,21 +69,13 @@ public class AuthController {
     }
 
     @GetMapping("/settings")
-    public ResponseEntity<Map<Object, Object>> getSettings(Authentication authentication) {
-        if (authentication.getAuthorities().stream()
-                .filter(grantedAuthority -> Objects.equals(grantedAuthority.getAuthority(), "P_MANAGE_OWN_CARDS"))
-                .findAny()
-                .isEmpty()) {
-            return ResponseEntity.ok(Map.of());
-        }
+    public ResponseEntity<Map<String, Object>> getSettings(Authentication authentication) {
         Settings settings = userService.getSettings(authentication.getName());
-        if (settings == null) {
-            return ResponseEntity.ok(Map.of());
+        Map<String, Object> userSettings = new HashMap<>();
+        userSettings.put("cardsLimitExercise", settings.cardsLimitExercise());
+        if (!classAccessService.getParticipantClasses(authentication.getName()).isEmpty()) {
+            userSettings.put("schoolUpdatesEnabled", settings.schoolUpdatesEnabled());
         }
-        Map<Object, Object> userSettings = Map.of(
-                "cardsLimitExercise", settings.cardsLimitExercise(),
-                "schoolUpdatesEnabled", settings.schoolUpdatesEnabled()
-        );
         return ResponseEntity.ok(userSettings);
     }
 

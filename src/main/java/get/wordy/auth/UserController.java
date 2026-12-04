@@ -69,11 +69,8 @@ public class UserController {
     }
 
     private void populateAccountModel(Model model, CustomUserDetails userDetails) {
-        Settings settings = userService.getSettings(userDetails.getUsername());
-        if (settings == null) {
-            settings = new Settings(5, true);
-        }
-        model.addAttribute("settings", settings);
+        model.addAttribute("settings", userService.getSettings(userDetails.getUsername()));
+        model.addAttribute("hasClassAccess", hasClassAccess(userDetails.getUsername()));
         if (userDetails.hasPermissionOrRole("P_MANAGE_CLASSES")) {
             model.addAttribute("schoolInfo", schoolService.getSchoolInfoByOwner(userDetails.getUsername()));
         }
@@ -89,10 +86,28 @@ public class UserController {
     }
 
     @PostMapping(value = "/settings", consumes = "application/x-www-form-urlencoded")
-    public String updateSettings(@ModelAttribute("settings") Settings settings,
-                                 @AuthenticationPrincipal CustomUserDetails userDetails) {
-        userService.updateSettings(userDetails.getUsername(), settings);
+    public String updateSettings(@Valid @ModelAttribute("settings") Settings settings,
+                                 BindingResult result,
+                                 @AuthenticationPrincipal CustomUserDetails userDetails,
+                                 Model model) {
+        boolean hasClassAccess = hasClassAccess(userDetails.getUsername());
+        if (result.hasErrors()) {
+            UserProfile profile = userService.getProfile(userDetails.getUsername());
+            ProfileEditForm profileForm = new ProfileEditForm();
+            profileForm.setFirstName(profile.getFirstName());
+            profileForm.setLastName(profile.getLastName());
+            profileForm.setEmail(profile.getEmail());
+            model.addAttribute("userProfile", profileForm);
+            populateAccountModel(model, userDetails);
+            model.addAttribute("settings", settings);
+            return "account";
+        }
+        userService.updateSettings(userDetails.getUsername(), settings, hasClassAccess);
         return "redirect:/account";  // redirect to refresh page
+    }
+
+    private boolean hasClassAccess(String username) {
+        return !classAccessService.getParticipantClasses(username).isEmpty();
     }
 
 }
