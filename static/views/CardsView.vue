@@ -1,16 +1,25 @@
 <script>
 import CardsTable from "@/components/cards/CardsTable.vue";
 import Search from "@/components/Search.vue";
-import {fetchUserVocabulary, updatePicture} from "@/js/dictionaries.js";
+import {
+  deleteVocabulary as deleteUserVocabulary,
+  fetchUserVocabulary,
+  updateName,
+  updatePicture
+} from "@/js/dictionaries.js";
 import {fetchCards} from '@/js/cards.js';
 import {addToVocabulary} from "@/js/cards.js";
 import PictureEditor from "@/components/modal/PictureEditor.vue";
+import RenameModal from "@/components/modal/RenameModal.vue";
+import DeleteModal from "@/components/modal/DeleteModal.vue";
 
 export default {
   components: {
     Search,
     CardsTable,
-    PictureEditor
+    PictureEditor,
+    RenameModal,
+    DeleteModal
   },
   props: ['vocabId'],
   data() {
@@ -60,6 +69,22 @@ export default {
     editPicture() {
       this.$refs.pictureEditor.open();
     },
+    openRenameModal() {
+      this.$refs.renameModal.open();
+    },
+    openDeleteModal() {
+      this.$refs.deleteModal.open();
+    },
+    async renameVocabulary(newName) {
+      const response = await updateName(this.vocabId, newName);
+      if (!response.ok) throw await this.responseError(response);
+      this.vocabulary.name = newName;
+    },
+    async deleteVocabulary() {
+      const response = await deleteUserVocabulary(this.vocabId);
+      if (!response.ok) throw await this.responseError(response);
+      await this.$router.push({name: 'user-vocabularies'});
+    },
     async savePicture(pictureUrl) {
       const response = await updatePicture(this.vocabId, pictureUrl);
       if (!response.ok) throw await this.responseError(response);
@@ -78,7 +103,9 @@ export default {
         const body = await response.json();
         message = body.message || body.error || message;
       } catch { /* Keep the status message when the response has no JSON body. */ }
-      return new Error(message);
+      const error = new Error(message);
+      error.status = response.status;
+      return error;
     },
   },
   mounted() {
@@ -130,6 +157,12 @@ export default {
             {{ vocabulary.pictureUrl ? 'Edit picture' : 'Add picture' }}
           </button>
         </li>
+        <li>
+          <button class="dropdown-item" type="button" @click="openRenameModal">Rename</button>
+        </li>
+        <li>
+          <button class="dropdown-item text-danger" type="button" @click="openDeleteModal">Delete</button>
+        </li>
       </ul>
     </div>
   </div>
@@ -137,6 +170,10 @@ export default {
   <PictureEditor ref="pictureEditor" :vocabulary-name="vocabulary.name || 'vocabulary'"
                  :current-picture-url="vocabulary.pictureUrl || ''"
                  :on-submit="savePicture" :on-remove="removePicture"/>
+  <RenameModal v-if="vocabulary.accessType === 'OWN'" ref="renameModal" modal-name="vocabulary"
+               :current-name="vocabulary.name || ''" :on-submit="renameVocabulary"/>
+  <DeleteModal v-if="vocabulary.accessType === 'OWN'" ref="deleteModal" modal-name="vocabulary"
+               :item-name="vocabulary.name || ''" :on-submit="deleteVocabulary"/>
 
   <search class="p-4" v-if="!viewOnly" @add-to-vocabulary="addWord" :vocab-word-ids="this.ids"/>
   <cards-table v-bind="{vocabId: this.vocabId, cards: this.cards}"/>
