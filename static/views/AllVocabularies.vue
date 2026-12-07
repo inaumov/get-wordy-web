@@ -13,7 +13,8 @@ export default {
   data() {
     return {
       activeClass: {},
-      vocabularies: []
+      vocabularies: [],
+      unavailablePictures: {}
     };
   },
   computed: {
@@ -72,6 +73,9 @@ export default {
     showCreateModal() {
       this.$refs.createModal.open();
     },
+    markPictureUnavailable(vocabId) {
+      this.unavailablePictures[vocabId] = true;
+    },
     async handleCreateVocabulary(name) {
       let response = await createVocabulary(name);
 
@@ -113,16 +117,27 @@ export default {
         class="vocab-item p-3 mb-3 rounded shadow-sm"
         :style="{ backgroundColor: getColor(vocab.accessType) }"
     >
-      <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="h5">
-          <span class="me-2">{{ vocab.name }}</span>
-          <i v-if="vocab.accessType === 'FAV'" class="bi bi-pin-angle"></i>
-        </span>
+      <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <div v-if="vocab.accessType === 'OWN'" class="vocab-picture">
+            <img v-if="vocab.pictureUrl && !unavailablePictures[vocab.vocabId]"
+                 :src="vocab.pictureUrl" @error="markPictureUnavailable(vocab.vocabId)" alt="thumbnail">
+            <div v-else class="vocab-picture-empty" aria-hidden="true">
+              <i class="bi bi-image text-muted"></i>
+            </div>
+          </div>
+          <div>
+            <div class="h5 mb-0">
+              <span class="me-2">{{ vocab.name }}</span>
+              <i v-if="vocab.accessType === 'FAV'" class="bi bi-pin-angle"></i>
+            </div>
+            <div class="text-muted">{{ vocab.wordsTotal }} words</div>
+          </div>
+        </div>
         <small class="text-muted">Last Updated: {{ formatDateTime(vocab.updateTime) }}</small>
       </div>
-      <div class="text-muted mb-1">
-        <span v-if="vocab.className">{{ vocab.className }} &nbsp;•&nbsp;</span>
-        {{ vocab.wordsTotal }} words
+      <div v-if="vocab.className" class="text-muted mb-1">
+        {{ vocab.className }} &nbsp;•&nbsp;
       </div>
 
       <div v-if="vocab.wordsTotal > 0" class="d-flex align-items-center gap-2 mb-2">
@@ -187,8 +202,7 @@ export default {
             :to="{ name: 'view-cards', params: { vocabId: vocab.vocabId }}"
         >
           <i class="bi bi-card-list me-2"></i>
-          <span v-if="vocab.wordsTotal > 0">View Words</span>
-          <span v-else>Add Words</span>
+          <span>View Words</span>
         </router-link>
 
         <router-link
@@ -209,6 +223,31 @@ export default {
 <style scoped>
 .vocab-item {
   transition: background-color 0.2s ease;
+}
+
+.vocab-picture {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  overflow: hidden;
+  border-radius: .375rem;
+}
+
+.vocab-picture img, .vocab-picture-empty {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vocab-picture-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f3f5;
+  font-size: 1.25rem;
 }
 
 div.progress {

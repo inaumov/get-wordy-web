@@ -15,9 +15,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.security.Principal;
 import java.util.Collections;
 import java.util.List;
@@ -87,11 +89,26 @@ public class UserVocabulariesController {
         if (forceRemovePicture) {
             vocabularyService.changeVocabularyPicture(createOwnerId(user), vocabId, null);
         } else if (StringUtils.hasText(partialUpdate.pictureUrl())) {
-            vocabularyService.changeVocabularyPicture(createOwnerId(user), vocabId, partialUpdate.pictureUrl());
+            String pictureUrl = partialUpdate.pictureUrl().trim();
+            validatePictureUrl(pictureUrl);
+            vocabularyService.changeVocabularyPicture(createOwnerId(user), vocabId, pictureUrl);
         }
         return ResponseEntity
                 .noContent()
                 .build();
+    }
+
+    private static void validatePictureUrl(String pictureUrl) {
+        try {
+            URI uri = new URI(pictureUrl);
+            String scheme = uri.getScheme();
+            if (!uri.isAbsolute() || uri.getHost() == null ||
+                    !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Picture URL must be a valid HTTP or HTTPS URL.");
+            }
+        } catch (URISyntaxException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Picture URL must be a valid HTTP or HTTPS URL.");
+        }
     }
 
     @DeleteMapping(value = "/{vocabId}")

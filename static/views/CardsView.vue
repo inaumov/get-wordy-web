@@ -1,23 +1,32 @@
 <script>
 import CardsTable from "@/components/cards/CardsTable.vue";
 import Search from "@/components/Search.vue";
-import {fetchUserVocabulary} from "@/js/dictionaries.js";
+import {fetchUserVocabulary, updatePicture} from "@/js/dictionaries.js";
 import {fetchCards} from '@/js/cards.js';
 import {addToVocabulary} from "@/js/cards.js";
+import PictureEditor from "@/components/modal/PictureEditor.vue";
 
 export default {
   components: {
     Search,
-    CardsTable
+    CardsTable,
+    PictureEditor
   },
   props: ['vocabId'],
   data() {
     return {
       vocabulary: {},
       cards: [],
+      pictureLoaded: false,
     }
   },
   methods: {
+    onPictureLoad() {
+      this.pictureLoaded = true;
+    },
+    onPictureError() {
+      this.pictureLoaded = false;
+    },
     async getVocabulary() {
       const response = await fetchUserVocabulary(this.vocabId);
       this.vocabulary = await response.json();
@@ -48,6 +57,29 @@ export default {
             && item.explanation.partOfSpeech === wordExplanation.explanation.partOfSpeech
       });
     },
+    editPicture() {
+      this.$refs.pictureEditor.open();
+    },
+    async savePicture(pictureUrl) {
+      const response = await updatePicture(this.vocabId, pictureUrl);
+      if (!response.ok) throw await this.responseError(response);
+      this.vocabulary.pictureUrl = pictureUrl;
+      this.pictureLoaded = false;
+    },
+    async removePicture() {
+      const response = await updatePicture(this.vocabId, null, true);
+      if (!response.ok) throw await this.responseError(response);
+      this.vocabulary.pictureUrl = null;
+      this.pictureLoaded = false;
+    },
+    async responseError(response) {
+      let message = `Request failed (${response.status}).`;
+      try {
+        const body = await response.json();
+        message = body.message || body.error || message;
+      } catch { /* Keep the status message when the response has no JSON body. */ }
+      return new Error(message);
+    },
   },
   mounted() {
     this.getVocabulary();
@@ -69,12 +101,81 @@ export default {
   <div class="p-4 d-flex justify-content-start">
     <router-link :to="{name: 'user-vocabularies'}" class="btn btn-secondary" title="Back">Back</router-link>
   </div>
-  <div class="d-flex justify-content-between align-items-center px-4 py-3">
-    <h5 class="mb-0">{{ vocabulary?.name }}</h5>
-    <p class="mb-0 fw-light">Words total: {{ vocabulary.wordsTotal }}</p>
+  <div class="d-flex justify-content-between align-items-start px-4">
+    <!-- vocabulary info -->
+    <div class="vocabulary-card p-3 rounded w-75">
+      <div class="d-flex align-items-center gap-3">
+        <div class="vocabulary-picture">
+          <img v-if="vocabulary.accessType === 'OWN' && vocabulary.pictureUrl" v-show="pictureLoaded"
+               :src="vocabulary.pictureUrl" @load="onPictureLoad" @error="onPictureError">
+          <div v-if="vocabulary.accessType !== 'OWN' || !vocabulary.pictureUrl || !pictureLoaded"
+               class="vocabulary-picture-empty" aria-hidden="true">
+            <i class="bi bi-image text-muted"></i>
+          </div>
+        </div>
+        <div>
+          <span class="vocabulary-name">{{ vocabulary?.name }}</span>
+          <div class="text-muted">{{ vocabulary.wordsTotal }} words</div>
+        </div>
+      </div>
+    </div>
+    <!-- actions -->
+    <div v-if="vocabulary.accessType === 'OWN'" class="ms-auto">
+      <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown">
+        Actions
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li>
+          <button class="dropdown-item" type="button" @click="editPicture">
+            {{ vocabulary.pictureUrl ? 'Edit picture' : 'Add picture' }}
+          </button>
+        </li>
+      </ul>
+    </div>
   </div>
+
+  <PictureEditor ref="pictureEditor" :vocabulary-name="vocabulary.name || 'vocabulary'"
+                 :current-picture-url="vocabulary.pictureUrl || ''"
+                 :on-submit="savePicture" :on-remove="removePicture"/>
 
   <search class="p-4" v-if="!viewOnly" @add-to-vocabulary="addWord" :vocab-word-ids="this.ids"/>
   <cards-table v-bind="{vocabId: this.vocabId, cards: this.cards}"/>
 
 </template>
+
+<style scoped>
+.vocabulary-picture {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  overflow: hidden;
+  border-radius: .375rem;
+}
+
+.vocabulary-picture img, .vocabulary-picture-empty {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vocabulary-picture-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f3f5;
+  font-size: 1.25rem;
+}
+
+.vocabulary-card {
+  border-radius: .5rem;
+  background: lightgrey;
+}
+
+.vocabulary-name {
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+</style>
