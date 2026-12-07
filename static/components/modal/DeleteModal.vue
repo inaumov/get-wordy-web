@@ -39,16 +39,25 @@ export default {
     },
 
     close() {
+      if (this.loading) {
+        return;
+      }
+
       this.visible = false;
       this.error = '';
     },
 
     async submit() {
+      if (this.loading) {
+        return;
+      }
+
       this.loading = true;
       this.error = '';
 
       try {
         await this.onSubmit();
+        this.loading = false;
         this.close();
       } catch (err) {
         this.error = err.message || 'Unexpected error. Please try again.';
@@ -89,6 +98,7 @@ export default {
         class="modal-box"
         role="dialog"
         aria-modal="true"
+        :aria-busy="loading"
     >
       <h5 class="modal-title mb-3">
         {{ title }}

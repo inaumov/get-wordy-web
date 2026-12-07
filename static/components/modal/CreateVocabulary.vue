@@ -28,6 +28,10 @@ export default {
       });
     },
     close() {
+      if (this.loading) {
+        return;
+      }
+
       this.visible = false;
     },
     reset() {
@@ -39,6 +43,10 @@ export default {
       this.error = '';
     },
     async submit() {
+      if (this.loading) {
+        return;
+      }
+
       const name = this.name.trim();
       if (!name) {
         this.error = 'Name is required.';
@@ -48,6 +56,7 @@ export default {
       this.error = '';
       try {
         await this.onSubmit(name);
+        this.loading = false;
         this.close();
       } catch (err) {
         const status = err.status ?? err.response?.status;
@@ -98,6 +107,7 @@ export default {
         class="modal-box"
         role="dialog"
         aria-modal="true"
+        :aria-busy="loading"
     >
 
       <h5 class="modal-title mb-3">
@@ -112,6 +122,7 @@ export default {
           :class="{ 'is-invalid': error }"
           placeholder="Enter name"
           autocomplete="off"
+          :disabled="loading"
           @input="clearError"
       />
 
@@ -136,7 +147,7 @@ export default {
             :disabled="loading"
             @click="submit"
         >
-          Create
+          {{ loading ? 'Creating…' : 'Create' }}
         </button>
       </div>
     </div>

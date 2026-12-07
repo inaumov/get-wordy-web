@@ -51,6 +51,10 @@ export default {
     },
 
     close() {
+      if (this.loading) {
+        return;
+      }
+
       this.visible = false;
       this.confirming = false;
     },
@@ -90,11 +94,16 @@ export default {
     },
 
     async submit() {
+      if (this.loading) {
+        return;
+      }
+
       this.loading = true;
       this.error = '';
 
       try {
         await this.onSubmit(this.normalizedName);
+        this.loading = false;
         this.close();
       } catch (err) {
         const status = err.status ?? err.response?.status;
@@ -152,6 +161,7 @@ export default {
         class="modal-box"
         role="dialog"
         aria-modal="true"
+        :aria-busy="loading"
     >
 
       <!-- step 1 -->

@@ -56,6 +56,8 @@ export default {
       if (!this.loading) this.visible = false;
     },
     async save() {
+      if (this.loading) return;
+
       if (!this.validUrl) {
         this.error = 'Enter a valid HTTP or HTTPS URL.';
         return;
@@ -72,6 +74,8 @@ export default {
       }
     },
     async remove() {
+      if (this.loading) return;
+
       this.loading = true;
       this.error = '';
       try {
@@ -89,7 +93,8 @@ export default {
 
 <template>
   <div v-if="visible" class="picture-modal-backdrop" @click.self="close">
-    <div class="picture-modal" role="dialog" aria-modal="true" aria-labelledby="picture-editor-title">
+    <div class="picture-modal" role="dialog" aria-modal="true" aria-labelledby="picture-editor-title"
+         :aria-busy="loading">
       <h5 id="picture-editor-title" class="mb-3">Edit picture for {{ vocabularyName }}</h5>
       <div class="picture-editor-row">
         <div class="flex-grow-1">
@@ -106,6 +111,9 @@ export default {
             {{ validUrl && previewError ? 'Preview unavailable' : 'No preview' }}
           </span>
         </div>
+      </div>
+      <div v-if="loading" class="small text-muted mt-2" role="status" aria-live="polite">
+        Updating picture…
       </div>
       <div class="d-flex justify-content-between gap-2 mt-4">
         <button class="btn btn-sm btn-outline-danger" :disabled="loading || !currentPictureUrl" @click="remove">
