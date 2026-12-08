@@ -1,8 +1,12 @@
 <script>
 import {search} from "@/js/words-search-api.js";
+import DataState from "@/components/DataState.vue";
 
 export default {
   name: "Search",
+  components: {
+    DataState
+  },
   props: {
     vocabWordIds: {
       type: Array,
@@ -18,6 +22,8 @@ export default {
       selectedIndexes: [],
       showMore: {},
       loading: false, // SEARCH loading
+      searchError: '',
+      noResults: false,
     };
   },
   methods: {
@@ -26,12 +32,27 @@ export default {
       if (!input) return;
 
       this.loading = true;
-      const response = await search(input);
-      const result = await response.json();
+      this.searchError = '';
+      this.noResults = false;
+      this.foundExplanations = null;
+      this.selectedIndexes = [];
+      this.showMore = {};
+      try {
+        const response = await search(input);
+        const result = response.status === 204 ? null : await response.json();
 
-      if (response.ok && result?.explanations?.length > 0) {
-        this.searchInput = "";
-        this.foundExplanations = result;
+        if (!response.ok) {
+          this.searchError = result?.error || result?.message || 'Word explanations could not be loaded.';
+        } else if (result?.explanations?.length > 0) {
+          this.searchInput = "";
+          this.foundExplanations = result;
+        } else {
+          this.noResults = true;
+        }
+      } catch (error) {
+        this.searchError = 'Word search could not be completed.';
+        console.error('Word search failed:', error);
+      } finally {
         this.selectedIndexes = [];
         this.showMore = {};
         this.loading = false;
@@ -71,6 +92,19 @@ export default {
 <template>
   <div id="word-search-panel">
 
+    <DataState
+        v-if="searchError"
+        state="error"
+        title="Word search failed"
+        :message="searchError"
+    />
+    <DataState
+        v-else-if="noResults"
+        state="empty"
+        title="No word explanations found"
+        message="Try another word or phrase."
+    />
+
     <!-- search input -->
     <div class="d-flex justify-content-center">
       <div class="col-md-4">
@@ -96,9 +130,8 @@ export default {
               <span v-if="!loading">
                 <i class="bi bi-search"></i>
               </span>
-                <span v-else>
-                <span class="spinner-border spinner-border-sm"></span>
-              </span>
+                <span v-else class="spinner-border spinner-border-sm" role="status"
+                      aria-label="Searching word explanations"></span>
               </button>
 
               <!-- reset button (only shown when results exist) -->
