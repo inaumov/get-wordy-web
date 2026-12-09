@@ -243,6 +243,7 @@ export default {
       const response = await deleteTheme(this.themeId);
       if (response.ok) {
         this.deleted = true;
+        await this.$router.push({name: 'themes'});
       } else {
         alert("Error");
       }

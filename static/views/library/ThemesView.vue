@@ -42,6 +42,7 @@ export default {
       }
       const created = await response.json();
       this.themes.unshift(created);
+      this.loadState = 'loaded';
     },
     showCreateModal() {
       this.$refs.createModal.open();
