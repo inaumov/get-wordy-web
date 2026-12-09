@@ -5,6 +5,7 @@ import WordsheetTable from "@/components/classes/WordsheetTable.vue";
 import Search from "@/components/Search.vue";
 import DraftWords from "@/views/library/DraftWords.vue";
 import DeleteModal from "@/components/modal/DeleteModal.vue";
+import DataState from "@/components/DataState.vue";
 
 import {
   fetchTheme,
@@ -36,7 +37,8 @@ export default {
     DraftWords,
     WordsheetTable,
     DeleteModal,
-    Search
+    Search,
+    DataState
   },
 
   props: ["themeId"],
@@ -49,7 +51,9 @@ export default {
       confirmed: false,
       deleted: false,
       polling: false,
-      statusPollingError: false,
+      loadState: 'loading',
+      loadErrorTitle: '',
+      startingOperation: '',
       statusLabels: STATUS_LABELS
     };
   },
@@ -97,69 +101,97 @@ export default {
     formatDateTime,
 
     async getData() {
-      const response = await fetchTheme(this.themeId);
-      if (!response.ok) {
-        throw new Error(`Failed to load theme status: ${response.status}`);
+      this.loadState = 'loading';
+      try {
+        const response = await fetchTheme(this.themeId);
+        if (!response.ok) {
+          this.loadState = 'error';
+          this.loadErrorTitle = 'Theme details could not be loaded';
+          return false;
+        }
+        this.theme = await response.json();
+      } catch (error) {
+        this.loadState = 'error';
+        this.loadErrorTitle = 'Theme details could not be loaded';
+        console.error('Failed to load theme details:', error);
+        return false;
       }
-      this.theme = await response.json();
+
+      this.loadErrorTitle = '';
 
       if (this.theme.status === "READY") {
-        const wordsResponse = await getWords(this.themeId);
-        if (!wordsResponse.ok) {
-          throw new Error(`Failed to load theme words: ${wordsResponse.status}`);
+        try {
+          const wordsResponse = await getWords(this.themeId);
+          if (wordsResponse.ok) {
+            this.words = await wordsResponse.json();
+          } else {
+            this.loadErrorTitle = 'Theme vocabulary words could not be loaded';
+          }
+        } catch (error) {
+          this.loadErrorTitle = 'Theme vocabulary words could not be loaded';
         }
-        this.words = await wordsResponse.json();
-      }
-
-      if (this.theme.status === "DRAFT") {
-        const candidateWordsResponse = await getDraft(this.themeId);
-        if (!candidateWordsResponse.ok) {
-          throw new Error(`Failed to load candidate words: ${candidateWordsResponse.status}`);
+      } else if (this.theme.status === "DRAFT") {
+        try {
+          const draftResponse = await getDraft(this.themeId);
+          if (draftResponse.ok) {
+            this.candidateWords = await draftResponse.json();
+          } else {
+            this.loadErrorTitle = 'Theme candidate words could not be loaded';
+          }
+        } catch (error) {
+          this.loadErrorTitle = 'Theme candidate words could not be loaded';
         }
-        this.candidateWords = await candidateWordsResponse.json();
       }
+      this.loadState = this.loadErrorTitle ? 'partial' : 'loaded';
+      return true;
     },
 
     async generateThemeAction(candidatesLimit) {
-      const response = await generateTheme(this.themeId, candidatesLimit);
-      if (response.ok) {
-        this.theme.status = "GENERATING" // to show spinner immediately
-        await this.pollThemeStatus(["DRAFT", "DRAFT_FAILED"]);
-      } else {
-        alert("Error");
+      this.startingOperation = 'generation';
+
+      try {
+        const response = await generateTheme(this.themeId, candidatesLimit);
+        if (response.ok) {
+          this.theme.status = "GENERATING";
+          await this.pollThemeStatus(["DRAFT", "DRAFT_FAILED"]);
+        } else {
+          alert("Unable to generate candidates");
+        }
+      } catch (error) {
+        console.error('Unable to generate candidates:', error);
+        alert('Unable to generate candidates');
+      } finally {
+        this.startingOperation = '';
       }
     },
 
     async retryDraftGeneration() {
-      const response = await generateTheme(this.themeId);
-      if (response.ok) {
-        this.theme.status = "GENERATING";
-        await this.pollThemeStatus(["DRAFT", "DRAFT_FAILED"]);
-      } else {
-        alert("Unable to retry candidate generation");
-      }
+      await this.generateThemeAction(undefined)
     },
 
     async confirmDraftAction() {
-      const response = await confirmTheme(this.themeId);
-      if (response.ok) {
-        this.confirmed = true;
-        this.theme.status = "CONFIRMED" // to show message immediately
-        await this.pollThemeStatus(["READY", "POPULATION_FAILED"]);
-      } else {
-        alert("Error");
+      this.startingOperation = 'population';
+
+      try {
+        const response = await confirmTheme(this.themeId);
+
+        if (response.ok) {
+          this.confirmed = true;
+          this.theme.status = "CONFIRMED";
+          await this.pollThemeStatus(["READY", "POPULATION_FAILED"]);
+        } else {
+          alert("Unable to start vocabulary preparation");
+        }
+      } catch (error) {
+        console.error('Unable to start vocabulary preparation:', error);
+        alert('Unable to start vocabulary preparation');
+      } finally {
+        this.startingOperation = '';
       }
     },
 
     async retryPopulation() {
-      const response = await confirmTheme(this.themeId);
-      if (response.ok) {
-        this.confirmed = true;
-        this.theme.status = "CONFIRMED";
-        await this.pollThemeStatus(["READY", "POPULATION_FAILED"]);
-      } else {
-        alert("Unable to retry vocabulary population");
-      }
+      await this.confirmDraftAction();
     },
 
     openRenameModal() {
@@ -240,7 +272,6 @@ export default {
       }
 
       this.polling = true;
-      this.statusPollingError = false;
 
       try {
         while (this.polling) {
@@ -255,9 +286,10 @@ export default {
               break;
             }
             if (!response.ok) {
-              this.statusPollingError = true;
-              console.error("Unable to retrieve theme status. Retrying. Response.status =", response.status);
-              continue;
+              this.loadState = 'error';
+              this.loadErrorTitle = 'Theme details could not be loaded';
+              this.polling = false;
+              break;
             }
 
             const updatedTheme = await response.json();
@@ -265,10 +297,15 @@ export default {
               break;
             }
             this.theme = updatedTheme;
-            this.statusPollingError = false;
+            this.loadState = 'loaded';
+            this.loadErrorTitle = '';
 
             if (terminalStatuses.includes(updatedTheme.status)) {
-              await this.getData();
+              const dataLoaded = await this.getData();
+              if (!dataLoaded) {
+                this.polling = false;
+                break;
+              }
               if (!this.polling) {
                 break;
               }
@@ -280,8 +317,11 @@ export default {
             if (!this.polling) {
               break;
             }
-            this.statusPollingError = true;
-            console.error("Unable to retrieve theme status. Retrying.", error);
+            this.loadState = 'error';
+            this.loadErrorTitle = 'Theme details could not be loaded';
+            console.error('Failed to load theme status:', error);
+            this.polling = false;
+            break;
           }
         }
       } finally {
@@ -303,13 +343,9 @@ export default {
   },
 
   async mounted() {
-    try {
-      await this.getData();
+    const loaded = await this.getData();
+    if (loaded) {
       this.resumeThemePolling();
-    } catch (error) {
-      this.statusPollingError = true;
-      console.error("Unable to load theme. Retrying status retrieval.", error);
-      await this.pollThemeStatus(["NEW", "DRAFT", "READY", "DRAFT_FAILED", "POPULATION_FAILED"]);
     }
   },
 
@@ -325,11 +361,12 @@ export default {
     <router-link :to="{name:'themes'}" class="btn btn-secondary">Back</router-link>
   </div>
 
-  <div class="p-4">
-
-    <p v-if="statusPollingError" class="alert alert-warning" role="status">
-      Unable to refresh theme status. Retrying...
-    </p>
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading theme details…" />
+  <DataState v-else-if="loadState === 'error'" state="error" :title="loadErrorTitle" />
+  <DataState v-else-if="startingOperation" state="loading"
+             :title="startingOperation === 'generation' ? 'Starting word generation…' : 'Starting vocabulary preparation…'"
+  />
+  <div v-else-if="loadState === 'loaded' || loadState === 'partial'" class="p-4">
 
     <div class="d-flex justify-content-between align-items-start pb-5">
 
@@ -407,9 +444,9 @@ export default {
       </div>
     </div>
 
-    <!-- Populated state -->
+    <!-- populated state -->
 
-    <template v-if="isReady">
+    <template v-if="isReady && loadState === 'loaded'">
 
       <search @add-to-vocabulary="handleAddToTheme" :vocab-word-ids="ids"/>
 
@@ -426,9 +463,14 @@ export default {
 
     </template>
 
-    <!-- Empty draft state -->
+    <!-- partially loaded state -->
+    <template v-else-if="isReady && loadState === 'partial'">
+      <DataState state="partial" :title="loadErrorTitle" />
+    </template>
 
-    <template v-if="isEmpty">
+    <!-- empty draft state -->
+
+    <template v-else-if="isEmpty">
 
       <div class="empty-state">
 
@@ -468,12 +510,13 @@ export default {
     </template>
 
     <!-- AI generation -->
-    <template v-if="isGenerating">
+    <template v-else-if="isGenerating">
       <div class="empty-state">
-        <div
+        <span
             class="spinner-border"
+            aria-label="Generating theme words"
             role="status">
-        </div>
+        </span>
         <h5 class="mt-3">
           Generating words...
         </h5>
@@ -483,15 +526,21 @@ export default {
       </div>
     </template>
 
-    <template v-if="isDraft">
+    <!-- partially loaded state -->
+    <template v-else-if="isDraft && loadState === 'loaded'">
       <draft-words
           :words="candidateWords"
           @remove-word="removeCandidateWord"
       />
     </template>
 
-    <!-- Confirmed / waiting for service -->
-    <template v-if="isConfirmed">
+    <!-- partially loaded state -->
+    <template v-else-if="isDraft && loadState === 'partial'">
+      <DataState state="partial" :title="loadErrorTitle" />
+    </template>
+
+    <!-- confirmed / waiting for service -->
+    <template v-else-if="isConfirmed">
       <div class="empty-state">
         <i class="bi bi-check-circle text-success empty-icon"></i>
         <h5 class="mt-3">
@@ -503,13 +552,14 @@ export default {
       </div>
     </template>
 
-    <!-- Working process -->
-    <template v-if="isProcessing">
+    <!-- working process -->
+    <template v-else-if="isProcessing">
       <div class="empty-state">
-        <div
+        <span
             class="spinner-border"
+            aria-label="Preparing theme vocabulary"
             role="status">
-        </div>
+        </span>
         <h5 class="mt-3">
           Processing theme...
         </h5>
@@ -525,7 +575,7 @@ export default {
       </div>
     </template>
 
-    <template v-if="isDraftGenerationFailed">
+    <template v-else-if="isDraftGenerationFailed">
       <div class="empty-state">
         <i
             class="bi bi-exclamation-octagon text-danger empty-icon">
@@ -553,7 +603,7 @@ export default {
       </div>
     </template>
 
-    <template v-if="isPopulationFailed">
+    <template v-else-if="isPopulationFailed">
       <div class="empty-state">
         <i class="bi bi-exclamation-octagon text-danger empty-icon"></i>
         <h5 class="mt-3">
@@ -575,16 +625,16 @@ export default {
       </div>
     </template>
 
-    <!-- Action buttons -->
+    <!-- action buttons -->
 
-    <div v-if="isReady" class="d-flex justify-content-end mt-4">
+    <div v-if="isReady && loadState === 'loaded'" class="d-flex justify-content-end mt-4">
       <button class="btn btn-danger" :disabled="deleted || confirmed" @click="deleteThemeAction">
         <i class="bi bi-trash"></i>
         Delete
       </button>
     </div>
 
-    <div v-if="isDraft" class="d-flex justify-content-end gap-2 mt-4">
+    <div v-if="isDraft && loadState === 'loaded'" class="d-flex justify-content-end gap-2 mt-4">
       <button class="btn btn-primary" :disabled="deleted || confirmed" @click="confirmDraftAction">
         <i class="bi bi-check"></i>
         Confirm
@@ -594,22 +644,21 @@ export default {
         Delete
       </button>
     </div>
-
-    <RenameModal
-        ref="renameModal"
-        modal-name="theme"
-        :current-name="this.theme.name"
-        :on-submit="renameTheme"
-    />
-
-    <DeleteModal
-        ref="deleteModal"
-        modal-name="theme"
-        :item-name="theme.name"
-        :on-submit="deleteThemeAction"
-    />
-
   </div>
+
+  <RenameModal
+      ref="renameModal"
+      modal-name="theme"
+      :current-name="this.theme.name"
+      :on-submit="renameTheme"
+  />
+
+  <DeleteModal
+      ref="deleteModal"
+      modal-name="theme"
+      :item-name="theme.name"
+      :on-submit="deleteThemeAction"
+  />
 
 </template>
 
