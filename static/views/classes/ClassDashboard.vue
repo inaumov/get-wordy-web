@@ -5,11 +5,18 @@ import Vocabularies from "@/views/classes/ClassVocabularies.vue";
 import {classActivation, deleteClass, getClass} from "@/js/classes-api.js";
 import ClassInfoCard from "@/views/classes/ClassInfoCard.vue";
 import {useRouter} from "vue-router";
+import DataState from "@/components/DataState.vue";
 
 export default {
   props: ['classId', 'day'],
   name: "ClassDetails",
-  components: {ClassInfoCard, Vocabularies, EditClass, Participants},
+  components: {
+    ClassInfoCard,
+    Vocabularies,
+    EditClass,
+    Participants,
+    DataState
+  },
   setup() {
     let router = useRouter();
     return {router}
@@ -17,15 +24,27 @@ export default {
   data() {
     return {
       isEditMode: false,
+      loadState: 'loading',
       classInfo: {
         participants: []
       }
     }
   },
   methods: {
-    async getData() {
-      const response = await getClass(this.classId);
-      this.classInfo = await response.json();
+    async getData(showLoading = true) {
+      if (showLoading) this.loadState = 'loading';
+      try {
+        const response = await getClass(this.classId);
+        if (!response.ok) {
+          if (showLoading) this.loadState = 'error';
+          return;
+        }
+        this.classInfo = await response.json();
+        this.loadState = 'loaded';
+      } catch (error) {
+        if (showLoading) this.loadState = 'error';
+        console.error('Failed to load class details:', error);
+      }
     },
     showEditForm() {
       this.isEditMode = true;
@@ -37,7 +56,7 @@ export default {
       let active = !this.classInfo.isActive;
       const response = await classActivation(this.classId, active);
       if (response.ok) {
-        await this.getData() // reload because of schedule reset
+        await this.getData(false) // reload because of schedule reset
       }
       if (!response.ok) {
         const err = await response.json();
@@ -76,19 +95,23 @@ export default {
   <div v-else class="px-4 d-flex justify-content-start">
     <button @click="hideEditForm" class="btn btn-secondary" title="Back">Back</button>
   </div>
-  <ClassInfoCard v-if="!isEditMode" :class-info="this.classInfo" class="px-4"
-      @edit="showEditForm"
-      @activation="onActivation"
-      @delete="onDelete"
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading class details…"/>
+  <DataState v-else-if="loadState === 'error'" state="error" title="Class details could not be loaded"/>
+
+  <ClassInfoCard v-else-if="!isEditMode && loadState === 'loaded'" :class-info="this.classInfo" class="px-4"
+                 @edit="showEditForm"
+                 @activation="onActivation"
+                 @delete="onDelete"
   />
 
-  <div v-if="!this.isEditMode" class="p-4">
-    <!-- Page Content -->
-    <div class="d-flex gap-5">
-      <!-- Left column: 70% -->
-      <Vocabularies class="flex-grow-1" style="flex-basis: 70%;" v-bind="{classId: this.classId}"/>
-      <!-- Right column: 30% -->
-      <Participants style="flex-basis: 30%; max-width: 30%;" v-if="classInfo && classInfo.participants"
+  <div v-if="!this.isEditMode" class="container-fluid p-4">
+    <!-- page content -->
+    <div class="row g-4">
+      <!-- left column: ~70% space -->
+      <Vocabularies class="col-md-8" v-bind="{ classId: this.classId }"/>
+      <!-- right column: ~30% space -->
+      <Participants v-if="classInfo && classInfo.participants"
+                    class="col-md-4"
                     v-bind="{ classInfo }"/>
     </div>
   </div>

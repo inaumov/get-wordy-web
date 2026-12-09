@@ -2,6 +2,7 @@
 import {fetchClasses} from '@/js/classes-api.js';
 import {dateHappened, formatDateTime, formatTimeSlot, getFullDayName} from '@/js/utils.js'
 import {useRouter} from "vue-router";
+import DataState from "@/components/DataState.vue";
 
 export default {
   props: {
@@ -11,6 +12,9 @@ export default {
     }
   },
   name: 'ClassListView',
+  components: {
+    DataState
+  },
   setup() {
     let router = useRouter();
     return {router}
@@ -21,15 +25,22 @@ export default {
       selectedFormat: "",
       searchTerm: "",
       showActiveOnly: false,
-      hasDraftsOnly: false
+      hasDraftsOnly: false,
+      loadState: 'loading'
     }
   },
   methods: {
     getFullDayName,
     async getData() {
-      const response = await fetchClasses();
-      let dayClasses = await response.json();
-      this.classList = dayClasses
+      this.loadState = 'loading';
+      try {
+        const response = await fetchClasses();
+        if (!response.ok) {
+          this.loadState = 'error';
+          return;
+        }
+        let dayClasses = await response.json();
+        this.classList = dayClasses
           .sort((cls1, cls2) => cls2.isActive - cls1.isActive)
           .map(item => {
         // add dynamic properties based on the condition
@@ -39,6 +50,11 @@ export default {
           hasDrafts: item['draftsCount'] && item['draftsCount'] >= 0,
         };
       });
+        this.loadState = this.classList.length ? 'loaded' : 'empty';
+      } catch (error) {
+        this.loadState = 'error';
+        console.error('Failed to load class list:', error);
+      }
     },
     navigateToClassDetails(classItem) {
       this.router.push({
@@ -127,6 +143,12 @@ export default {
   <div class="p-4 d-flex justify-content-start">
     <h4>Groups</h4>
   </div>
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading classes…" />
+  <DataState v-else-if="loadState === 'error'" state="error" title="Class list could not be loaded" />
+  <DataState v-else-if="loadState === 'empty'" state="empty" title="No groups yet" message="No group has been started yet. Please create">
+    <router-link :to="{name: 'add-new-class'}" class="btn btn-sm btn-outline-primary mt-2" title="Create group">Create first group</router-link>
+  </DataState>
+  <template v-else>
   <div v-if="hasClasses" class="p-4 d-flex justify-content-end" style="gap: 20px">
     <router-link :to="{name: 'add-new-class'}" class="btn btn-sm btn-outline-primary" title="Create group">Create group</router-link>
   </div>
@@ -192,6 +214,7 @@ export default {
   </div>
 
   <div v-if="hasClasses" class="container p-4">
+    <DataState v-if="filteredClasses.length === 0" state="empty" title="No matching classes" message="Change or clear the selected filters to see classes" />
     <div class="day-groups">
       <div class="row g-3">
         <div class="col-md-3" v-for="classItem in filteredClasses"
@@ -254,10 +277,7 @@ export default {
       </div>
     </div>
   </div>
-  <div v-else class="p-4 text-center mt-5">
-    <p class="lead">No group has been started yet. Please create.</p>
-    <router-link :to="{name: 'add-new-class'}" class="btn btn-sm btn-outline-primary" title="Create group">Create first group</router-link>
-  </div>
+  </template>
 </template>
 
 <style scoped>

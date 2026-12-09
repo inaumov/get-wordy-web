@@ -3,7 +3,9 @@ import {dateHappened, formatTimeSlot, getFullDayName} from "@/js/utils.js";
 import AddVocabularyModal from "@/components/modal/AddVocabularyModal.vue";
 
 export default {
-  components: {AddVocabularyModal},
+  components: {
+    AddVocabularyModal
+  },
   props: {
     classInfo: {
       type: Object,

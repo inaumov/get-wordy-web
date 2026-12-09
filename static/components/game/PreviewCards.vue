@@ -1,11 +1,16 @@
 <script>
 import {fetchCardsForExercise} from "@/js/cards.js";
+import DataState from "@/components/DataState.vue";
 
 export default {
+  components: {
+    DataState
+  },
   props: ['vocabId'],
   data() {
     return {
-      cards: []
+      cards: [],
+      loadState: 'loading'
     }
   },
   methods: {
@@ -14,8 +19,18 @@ export default {
       if (limit) {
         limit = parseInt(limit);
       }
-      const response = await fetchCardsForExercise(this.vocabId, limit);
-      this.cards = await response.json();
+      try {
+        const response = await fetchCardsForExercise(this.vocabId, limit);
+        if (!response.ok) {
+          this.loadState = 'error';
+          return;
+        }
+        this.cards = await response.json();
+        this.loadState = this.cards.length ? 'loaded' : 'empty';
+      } catch (error) {
+        this.loadState = 'error';
+        console.error('Failed to load exercise cards:', error);
+      }
     },
     start: function () {
       this.$emit("nextStep", 'MatchExercise', this.cards);
@@ -28,7 +43,11 @@ export default {
 </script>
 
 <template>
-  <div class="container" id="game-cards-list" v-if="cards.length > 0">
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading exercise cards…"/>
+  <DataState v-else-if="loadState === 'error'" state="error" title="Exercise cards could not be loaded"/>
+  <DataState v-else-if="loadState === 'empty'" state="empty" title="No exercise cards available"
+             message="There are no cards available for this vocabulary"/>
+  <div v-else class="container" id="game-cards-list">
     <p class="mb-4 text-center">
       Read carefully the following definitions and prepare yourself to exercise
     </p>
@@ -47,11 +66,6 @@ export default {
         <i class="bi bi-arrow-right-square"></i> Start
       </button>
     </div>
-  </div>
-  <div v-else>
-    <p class="mb-4 text-center">
-      No cards available at this time
-    </p>
   </div>
 </template>
 

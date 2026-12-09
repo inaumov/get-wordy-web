@@ -1,25 +1,39 @@
 <script>
 import {getSharedVocabulary, getSharedVocabularyCards} from "@/js/shared-vocabs-api.js";
 import {toReadableStatus} from "@/js/utils.js";
+import DataState from "@/components/DataState.vue";
 
 export default {
+  components: {
+    DataState
+  },
   props: ['classId', 'vocabId'],
   data() {
     return {
       vocabulary: {},
       cards: [],
       isAddedToFavorite: false,
+      loadState: 'loading',
+      vocabularyLoaded: false,
+      cardsLoaded: false,
+      loadErrorTitle: '',
     }
   },
   methods: {
     toReadableStatus,
     async getVocabulary() {
       const response = await getSharedVocabulary(this.classId, this.vocabId);
+      if (!response.ok) return false;
       this.vocabulary = await response.json();
+      this.vocabularyLoaded = true;
+      return true;
     },
-    async getData() {
+    async loadCards() {
       const response = await getSharedVocabularyCards(this.classId, this.vocabId);
+      if (!response.ok) return false;
       this.cards = await response.json();
+      this.cardsLoaded = true;
+      return true;
     },
     remove(item) {
       this.$emit('remove-fav', item);
@@ -30,9 +44,20 @@ export default {
       this.isAddedToFavorite = true;
     },
   },
-  mounted() {
-    this.getVocabulary();
-    this.getData()
+  async mounted() {
+    const results = await Promise.allSettled([this.getVocabulary(), this.loadCards()]);
+    const vocabularySucceeded = results[0].status === 'fulfilled' && results[0].value;
+    const cardsSucceeded = results[1].status === 'fulfilled' && results[1].value;
+    if (!vocabularySucceeded && !cardsSucceeded) {
+      this.loadState = 'error';
+    } else if (!vocabularySucceeded || !cardsSucceeded) {
+      this.loadState = 'partial';
+      this.loadErrorTitle = vocabularySucceeded
+          ? 'Shared vocabulary cards could not be loaded'
+          : 'Shared vocabulary details could not be loaded';
+    } else {
+      this.loadState = this.cards.length ? 'loaded' : 'empty';
+    }
   }
 };
 </script>
@@ -41,9 +66,16 @@ export default {
   <div class="p-4 d-flex justify-content-start">
     <router-link :to="{name: 'user-vocabularies'}" class="btn btn-secondary" title="Back">Back</router-link>
   </div>
-  <div class="p-4">
-    <div v-if="cards" class="word-list">
-      <h4 class="pb-4" style="vertical-align: middle;">{{vocabulary.name}}</h4>
+
+  <DataState v-if="cardsLoaded && cards.length === 0" state="empty" title="No words in this vocabulary" message="This shared vocabulary does not contain any cards" />
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading shared vocabulary…" />
+  <DataState v-else-if="loadState === 'error'" state="error" title="Shared vocabulary could not be loaded" />
+
+  <template v-else-if="loadState === 'loaded' || loadState === 'partial'">
+    <div class="p-4">
+    <DataState v-if="loadState === 'partial'" state="partial" :title="loadErrorTitle" />
+    <div v-if="loadState === 'loaded' || loadState === 'partial'" class="word-list">
+      <h4 v-if="vocabularyLoaded" class="pb-4" style="vertical-align: middle;">{{vocabulary.name}}</h4>
 
       <div class="row">
         <div class="col">
@@ -55,8 +87,8 @@ export default {
         </div>
       </div>
 
-      <p class="text-end fw-light">Words total: {{vocabulary.wordsTotal}}</p>
-      <div v-for="item in cards" class="word-card">
+      <p v-if="vocabularyLoaded" class="text-end fw-light">Words total: {{vocabulary.wordsTotal}}</p>
+      <div v-for="item in cards" :key="item.wordId" class="word-card">
         <div class="word-info">
           <p><strong>Word:</strong> {{ item.lemma }} ({{ item.explanation.partOfSpeech }})</p>
           <p><strong>Status:</strong> {{ toReadableStatus(item.status) }} </p>
@@ -91,6 +123,7 @@ export default {
       </div>
     </div>
   </div>
+  </template>
 </template>
 
 <style scoped>

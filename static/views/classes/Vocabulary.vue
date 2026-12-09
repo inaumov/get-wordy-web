@@ -13,13 +13,15 @@ import {
   removeFromVocabulary
 } from '@/js/classes-api.js';
 import {formatDateTime} from "@/js/utils.js";
+import DataState from "@/components/DataState.vue";
 
 export default {
   components: {
     Search,
     RenameModal,
     DeleteModal,
-    WordsheetTable
+    WordsheetTable,
+    DataState
   },
   props: ['classId', 'vocabId'],
   data() {
@@ -28,18 +30,30 @@ export default {
       isShared: false,
       wordsList: [],
       updateTime: '',
-      deleted: false
+      deleted: false,
+      loadState: 'loading'
     }
   },
   methods: {
     formatDateTime,
     async getData() {
-      const response = await getVocabulary(this.classId, this.vocabId);
-      const vocabulary = await response.json();
-      this.name = vocabulary['name'];
-      this.isShared = vocabulary['isShared'];
-      this.updateTime = vocabulary['updateTime'];
-      this.wordsList = vocabulary['words'] || [];
+      this.loadState = 'loading';
+      try {
+        const response = await getVocabulary(this.classId, this.vocabId);
+        if (!response.ok) {
+          this.loadState = 'error';
+          return;
+        }
+        const vocabulary = await response.json();
+        this.name = vocabulary['name'];
+        this.isShared = vocabulary['isShared'];
+        this.updateTime = vocabulary['updateTime'];
+        this.wordsList = vocabulary['words'] || [];
+        this.loadState = 'loaded';
+      } catch (error) {
+        this.loadState = 'error';
+        console.error('Failed to load class vocabulary:', error);
+      }
     },
     openRenameModal() {
       this.$refs.renameModal.open();
@@ -136,7 +150,10 @@ export default {
     </router-link>
   </div>
 
-  <div class="">
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading class vocabulary…" />
+  <DataState v-else-if="loadState === 'error'" state="error" title="Class vocabulary could not be loaded" />
+
+  <div v-else class="">
 
     <div class="p-4 py-3">
 
@@ -203,7 +220,8 @@ export default {
     </div>
 
     <search class="p-4" @add-to-vocabulary="handleAddToVocabulary" :vocab-word-ids="this.ids"/>
-    <wordsheet-table class="p-4 pt-5" v-bind="{items: this.wordsList}">
+    <DataState v-if="hasNoWords" state="empty" title="No words in this class vocabulary" message="Add words to make them available to the class" />
+    <wordsheet-table v-else class="p-4 pt-5" v-bind="{items: this.wordsList}">
       <template #actions="{ row }">
         <router-link
             :to="{ name: 'edit-explanation', params: { vocabId: vocabId, wordId: row?.wordId } }"

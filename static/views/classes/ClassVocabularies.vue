@@ -2,33 +2,51 @@
 import {getVocabularies} from '@/js/classes-api.js';
 import {formatDateTime} from "@/js/utils.js";
 import AddVocabularyModal from "@/components/modal/AddVocabularyModal.vue";
+import DataState from "@/components/DataState.vue";
 
 export default {
   name: 'ClassVocabularies',
-  components: {AddVocabularyModal},
+  components: {
+    AddVocabularyModal,
+    DataState
+  },
   props: ['classId'],
   data() {
     return {
       vocabularies: [],
+      loadState: 'loading',
     }
   },
   methods: {
     async getData() {
-      const response = await getVocabularies(this.classId);
-      this.vocabularies = await response.json();
+      this.loadState = 'loading';
+      try {
+        const response = await getVocabularies(this.classId);
+        if (!response.ok) {
+          this.loadState = 'error';
+          return;
+        }
+        this.vocabularies = await response.json();
+        this.loadState = this.vocabularies.length ? 'loaded' : 'empty';
+      } catch (error) {
+        this.loadState = 'error';
+        console.error('Failed to load class vocabularies:', error);
+      }
     },
     openAddVocabularyModal() {
       this.$refs.addVocabularyModal.open();
+    },
+    handleVocabularySource(type) {
+      switch (type) {
+        case 'manually':
+          this.$refs.createModal.open();
+          break;
+      }
     },
     formatDateTime
   },
   mounted() {
     this.getData()
-  },
-  computed: {
-    hasVocabs() {
-      return this.vocabularies && this.vocabularies.length > 0;
-    }
   }
 };
 </script>
@@ -40,7 +58,7 @@ export default {
       <h5 class="mb-0">Vocabularies</h5>
       <button
           type="button"
-          class="btn btn-link btn-sm p-0 text-body text-decoration-none"
+          class="btn btn-link btn-md p-0 text-body text-decoration-none"
           v-on:click="openAddVocabularyModal()"
           title="Add vocabulary"
       >
@@ -49,7 +67,11 @@ export default {
       </button>
     </div>
 
-    <ul v-if="hasVocabs" class="pt-3 list-group spaced-items" id="vocabularies">
+    <DataState v-if="loadState === 'loading'" state="loading" title="Loading class vocabularies…" />
+    <DataState v-else-if="loadState === 'empty'" state="empty" title="No class vocabularies yet" message="This class does not have any vocabularies" />
+    <DataState v-else-if="loadState === 'error'" state="error" title="Class vocabularies could not be loaded" />
+
+    <ul v-else-if="loadState === 'loaded'" class="pt-3 list-group spaced-items" id="vocabularies">
 
       <li
           v-for="vocabulary in vocabularies"
@@ -80,10 +102,6 @@ export default {
         </div>
       </li>
     </ul>
-
-    <div v-else class="d-flex justify-content-center p-5">
-      <p class="lead">Loading vocabularies for the class...</p>
-    </div>
 
     <AddVocabularyModal
         ref="addVocabularyModal"

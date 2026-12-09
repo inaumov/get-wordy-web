@@ -4,17 +4,21 @@ import {getSharedVocabularies} from '@/js/shared-vocabs-api.js';
 import {formatDateTime} from "@/js/utils.js";
 import CreateModal from "@/components/modal/CreateVocabulary.vue";
 import {getUserClasses} from "@/js/auth-check.js";
+import DataState from "@/components/DataState.vue";
 
 export default {
   name: 'AllUserVocabularies',
   components: {
-    CreateModal
+    CreateModal,
+    DataState
   },
   data() {
     return {
       activeClass: {},
       vocabularies: [],
-      unavailablePictures: {}
+      unavailablePictures: {},
+      loadState: 'loading',
+      loadErrorTitle: ''
     };
   },
   computed: {
@@ -25,32 +29,100 @@ export default {
   methods: {
     async fetchActiveClass() {
       const response = await getUserClasses();
+      if (!response || !response.ok) {
+        return {classes: [], loaded: false};
+      }
       const assignedClasses = await response.json();
-      return assignedClasses
-          .filter(classInfo => classInfo.isActive);
+      return {
+        classes: assignedClasses.filter(classInfo => classInfo.isActive),
+        loaded: true
+      };
     },
     async loadAllShared() {
-      const myClasses = await this.fetchActiveClass();
-      const allDataArrays = await Promise.all(
-          myClasses.map(async (myClass) => {
-            const res = await getSharedVocabularies(myClass.classId);
-            const vocabList = await res.json();
-            // inject classId into each element
-            return vocabList.map(item => ({
-              ...item,
-              classId: myClass.classId
-            }));
+      let classResult;
+      try {
+        classResult = await this.fetchActiveClass();
+      } catch (error) {
+        return {shared: [], hasError: true, loaded: false};
+      }
+      if (!classResult.loaded) {
+        return {shared: [], hasError: true, loaded: false};
+      }
+
+      const myClasses = classResult.classes;
+      const results = await Promise.allSettled(
+          myClasses.map(async myClass => {
+            const response = await getSharedVocabularies(myClass.classId);
+            if (!response.ok) {
+              return {loaded: false, vocabularies: []};
+            }
+            const vocabList = await response.json();
+            return {
+              loaded: true,
+              vocabularies: vocabList.map(item => ({...item, classId: myClass.classId}))
+            };
           })
       );
-      // flattens [[...], [...], ...] to one []
-      return allDataArrays.flat();
+
+      const shared = [];
+      let hasError = false;
+      results.forEach(result => {
+        if (result.status === 'fulfilled' && result.value.loaded) {
+          shared.push(...result.value.vocabularies);
+        } else {
+          hasError = true;
+        }
+      });
+      return {shared, hasError, loaded: true};
     },
     async getData() {
-      const response = await fetchUserVocabularies();
-      const allOwn = await response.json();
-      const allShared = await this.loadAllShared();
-      const combined = [...allOwn, ...allShared];
-      this.vocabularies = this.sortVocabularies(combined);
+      this.loadState = 'loading';
+      this.loadErrorTitle = '';
+
+      const [ownResult, sharedResult] = await Promise.allSettled([
+        (async () => {
+          const response = await fetchUserVocabularies();
+          if (!response.ok) return {
+            loaded: false,
+            vocabularies: []
+          };
+          return {
+            loaded: true,
+            vocabularies: await response.json()
+          };
+        })(),
+        this.loadAllShared()
+      ]);
+
+      const loaded = [];
+      const ownLoaded = ownResult.status === 'fulfilled' && ownResult.value.loaded;
+      const sharedLoaded = sharedResult.status === 'fulfilled' && sharedResult.value.loaded;
+      const sharedHasError = sharedLoaded && sharedResult.value.hasError;
+
+      if (ownLoaded) {
+        loaded.push(...ownResult.value.vocabularies);
+      }
+      if (sharedLoaded) {
+        loaded.push(...sharedResult.value.shared);
+      }
+
+      this.vocabularies = this.sortVocabularies(loaded);
+      if (!ownLoaded && !sharedLoaded) {
+        this.loadState = 'error';
+      } else if (!ownLoaded || !sharedLoaded || sharedHasError) {
+        this.loadState = 'partial';
+        if (!ownLoaded && (!sharedLoaded || sharedHasError)) {
+          this.loadErrorTitle = 'Your vocabularies and some shared class vocabularies could not be loaded';
+        } else if (!ownLoaded) {
+          this.loadErrorTitle = 'Your vocabularies could not be loaded';
+        } else if (!sharedLoaded) {
+          this.loadErrorTitle = 'Shared class vocabularies could not be loaded';
+        } else {
+          this.loadErrorTitle = 'Some shared class vocabularies could not be loaded';
+        }
+      } else {
+        this.loadState = this.vocabularies.length ? 'loaded' : 'empty';
+      }
     },
     sortVocabularies(vocabList) {
       const fav = vocabList.find(v => v.accessType === 'FAV');
@@ -98,21 +170,27 @@ export default {
 <template>
 
   <div class="vocabulary-list p-4">
-    <!-- new vocab creation block -->
-    <div v-if="hasVocabs === false" class="text-center mt-5">
-      <p class="lead">You haven’t created any vocabularies yet.</p>
-      <button class="btn btn-outline-primary" @click="showCreateModal">Create Your First Vocabulary</button>
-    </div>
-    <div v-else class="d-flex justify-content-between align-items-center mb-3">
-      <h4 class="mb-0">My Vocabularies</h4>
-      <button class="btn btn-sm btn-outline-primary" @click="showCreateModal">
-        <i class="bi bi-plus"></i> New Vocabulary
-      </button>
-    </div>
-    <CreateModal ref="createModal" :on-submit="handleCreateVocabulary" modal-name="vocabulary"/>
-    <!-- all user own and shared vocabularies -->
-    <div
-        v-for="vocab in vocabularies"
+    <DataState v-if="loadState === 'loading'" state="loading" title="Loading vocabularies…" />
+    <DataState v-else-if="loadState === 'error'" state="error" title="Vocabularies could not be loaded" />
+    <DataState v-else-if="loadState === 'empty'" state="empty" title="No vocabularies yet">
+      <p class="mb-2">You haven’t created any vocabularies yet</p>
+      <button class="btn btn-outline-primary" @click="showCreateModal">Create your first vocabulary</button>
+    </DataState>
+    <template v-else-if="loadState === 'loaded' || loadState === 'partial'">
+      <DataState
+          v-if="loadState === 'partial'"
+          state="partial"
+          :title="loadErrorTitle"
+      />
+
+      <div v-if="hasVocabs" class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="mb-0">My Vocabularies</h4>
+        <button class="btn btn-sm btn-outline-primary" @click="showCreateModal">
+          <i class="bi bi-plus"></i> New Vocabulary
+        </button>
+      </div>
+      <!-- all user own and shared vocabularies -->
+      <div v-for="vocab in vocabularies"
         :key="vocab.vocabId"
         class="vocab-item p-3 mb-3 rounded shadow-sm"
         :style="{ backgroundColor: getColor(vocab.accessType) }"
@@ -217,7 +295,9 @@ export default {
       </div>
 
     </div>
+    </template>
   </div>
+  <CreateModal ref="createModal" :on-submit="handleCreateVocabulary" modal-name="vocabulary"/>
 </template>
 
 <style scoped>

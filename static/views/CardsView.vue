@@ -12,6 +12,7 @@ import {addToVocabulary} from "@/js/cards.js";
 import PictureEditor from "@/components/modal/PictureEditor.vue";
 import RenameModal from "@/components/modal/RenameModal.vue";
 import DeleteModal from "@/components/modal/DeleteModal.vue";
+import DataState from "@/components/DataState.vue";
 
 export default {
   components: {
@@ -19,7 +20,8 @@ export default {
     CardsTable,
     PictureEditor,
     RenameModal,
-    DeleteModal
+    DeleteModal,
+    DataState
   },
   props: ['vocabId'],
   data() {
@@ -27,6 +29,10 @@ export default {
       vocabulary: {},
       cards: [],
       pictureLoaded: false,
+      loadState: 'loading',
+      vocabularyLoaded: false,
+      cardsLoaded: false,
+      loadErrorTitle: '',
     }
   },
   methods: {
@@ -38,11 +44,39 @@ export default {
     },
     async getVocabulary() {
       const response = await fetchUserVocabulary(this.vocabId);
+      if (!response.ok) return false;
       this.vocabulary = await response.json();
+      this.vocabularyLoaded = true;
+      return true;
     },
     async getData() {
       const response = await fetchCards(this.vocabId);
+      if (!response.ok) return false;
       this.cards = await response.json();
+      this.cardsLoaded = true;
+      return true;
+    },
+    async loadPage() {
+      this.loadState = 'loading';
+      this.vocabularyLoaded = false;
+      this.cardsLoaded = false;
+      this.vocabulary = {};
+      this.cards = [];
+      this.loadErrorTitle = '';
+
+      const results = await Promise.allSettled([this.getVocabulary(), this.getData()]);
+      const vocabularySucceeded = results[0].status === 'fulfilled' && results[0].value;
+      const cardsSucceeded = results[1].status === 'fulfilled' && results[1].value;
+      if (!vocabularySucceeded && !cardsSucceeded) {
+        this.loadState = 'error';
+      } else if (!vocabularySucceeded || !cardsSucceeded) {
+        this.loadState = 'partial';
+        this.loadErrorTitle = vocabularySucceeded
+            ? 'Vocabulary cards could not be loaded'
+            : 'Vocabulary details could not be loaded';
+      } else {
+        this.loadState = 'loaded';
+      }
     },
     async addWord(wordExplanation) {
       if (!this.vocabularyContains(wordExplanation)) {
@@ -108,13 +142,20 @@ export default {
       return error;
     },
   },
+  watch: {
+    vocabId() {
+      this.loadPage();
+    }
+  },
   mounted() {
-    this.getVocabulary();
-    this.getData();
+    this.loadPage();
   },
   computed: {
     viewOnly() {
-      return this.vocabulary?.accessType !== 'OWN'; // has no type
+      return this.vocabulary?.accessType !== 'OWN';
+    },
+    editAllowed() {
+      return this.vocabulary?.accessType === 'OWN';
     },
     ids() {
       return this.cards.map(word => word.wordId);
@@ -128,14 +169,18 @@ export default {
   <div class="p-4 d-flex justify-content-start">
     <router-link :to="{name: 'user-vocabularies'}" class="btn btn-secondary" title="Back">Back</router-link>
   </div>
-  <div class="d-flex justify-content-between align-items-start px-4">
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading vocabulary details and cards…" />
+  <DataState v-else-if="loadState === 'error'" state="error" title="Vocabulary details and cards could not be loaded" />
+  <template v-else>
+  <DataState v-if="loadState === 'partial'" state="partial" :title="loadErrorTitle" />
+  <div v-if="vocabularyLoaded" class="d-flex justify-content-between align-items-start px-4">
     <!-- vocabulary info -->
     <div class="vocabulary-card p-3 rounded w-75">
       <div class="d-flex align-items-center gap-3">
         <div class="vocabulary-picture">
-          <img v-if="vocabulary.accessType === 'OWN' && vocabulary.pictureUrl" v-show="pictureLoaded"
-               :src="vocabulary.pictureUrl" @load="onPictureLoad" @error="onPictureError">
-          <div v-if="vocabulary.accessType !== 'OWN' || !vocabulary.pictureUrl || !pictureLoaded"
+          <img v-if="editAllowed && vocabulary.pictureUrl" v-show="pictureLoaded"
+               :src="vocabulary.pictureUrl" @load="onPictureLoad" @error="onPictureError" alt="thumbnail">
+          <div v-if="viewOnly || !vocabulary.pictureUrl || !pictureLoaded"
                class="vocabulary-picture-empty" aria-hidden="true">
             <i class="bi bi-image text-muted"></i>
           </div>
@@ -147,7 +192,7 @@ export default {
       </div>
     </div>
     <!-- actions -->
-    <div v-if="vocabulary.accessType === 'OWN'" class="ms-auto">
+    <div v-if="editAllowed" class="ms-auto">
       <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown">
         Actions
       </button>
@@ -167,16 +212,18 @@ export default {
     </div>
   </div>
 
+  <search class="p-4" v-if="vocabularyLoaded && !viewOnly" @add-to-vocabulary="addWord" :vocab-word-ids="this.ids"/>
+  <cards-table v-if="cardsLoaded && cards.length" v-bind="{vocabId: this.vocabId, cards: this.cards}"/>
+  <DataState v-else-if="cardsLoaded" state="empty" title="No vocabulary cards yet added" />
+  </template>
+
   <PictureEditor ref="pictureEditor" :vocabulary-name="vocabulary.name || 'vocabulary'"
                  :current-picture-url="vocabulary.pictureUrl || ''"
                  :on-submit="savePicture" :on-remove="removePicture"/>
-  <RenameModal v-if="vocabulary.accessType === 'OWN'" ref="renameModal" modal-name="vocabulary"
+  <RenameModal v-if="editAllowed" ref="renameModal" modal-name="vocabulary"
                :current-name="vocabulary.name || ''" :on-submit="renameVocabulary"/>
-  <DeleteModal v-if="vocabulary.accessType === 'OWN'" ref="deleteModal" modal-name="vocabulary"
+  <DeleteModal v-if="editAllowed" ref="deleteModal" modal-name="vocabulary"
                :item-name="vocabulary.name || ''" :on-submit="deleteVocabulary"/>
-
-  <search class="p-4" v-if="!viewOnly" @add-to-vocabulary="addWord" :vocab-word-ids="this.ids"/>
-  <cards-table v-bind="{vocabId: this.vocabId, cards: this.cards}"/>
 
 </template>
 

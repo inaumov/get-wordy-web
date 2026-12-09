@@ -3,19 +3,35 @@ import ExplanationForm from "@/components/words/ExplanationForm.vue";
 
 import {fetchExplanation, editExplanation} from '@/js/explanations-api.js';
 import {textToArray} from '@/js/utils.js';
+import DataState from "@/components/DataState.vue";
 
 export default {
-  components: {ExplanationForm},
+  components: {
+    ExplanationForm,
+    DataState
+  },
   props: ['vocabId', 'wordId'],
   data() {
     return {
-      card: {}
+      card: {},
+      loadState: 'loading'
     }
   },
   methods: {
     async getData() {
-      const response = await fetchExplanation(this.vocabId, this.wordId);
-      this.card = {...await response.json()};
+      this.loadState = 'loading';
+      try {
+        const response = await fetchExplanation(this.vocabId, this.wordId);
+        if (!response.ok) {
+          this.loadState = 'error';
+          return;
+        }
+        this.card = {...await response.json()};
+        this.loadState = 'loaded';
+      } catch (error) {
+        this.loadState = 'error';
+        console.error('Failed to load word explanation:', error);
+      }
     },
     handleFormEdit: function () {
       let form = document.getElementById('word-explanation-form');
@@ -43,7 +59,9 @@ export default {
 </script>
 
 <template>
-  <ExplanationForm :model="this.card" :onSubmit="handleFormEdit"/>
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading word explanation…"/>
+  <DataState v-else-if="loadState === 'error'" state="error" title="Word explanation could not be loaded"/>
+  <ExplanationForm v-else :model="this.card" :onSubmit="handleFormEdit"/>
 </template>
 
 <style>
