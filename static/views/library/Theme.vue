@@ -501,7 +501,7 @@ export default {
           </button>
           <button class="btn btn-danger"
                   :disabled="deleted"
-                  @click="deleteThemeAction">
+                  @click="openDeleteModal">
             <i class="bi bi-trash"></i>
             Delete
           </button>
@@ -596,7 +596,7 @@ export default {
           </button>
           <button
               class="btn btn-outline-danger"
-              @click="deleteThemeAction">
+              @click="openDeleteModal">
             <i class="bi bi-trash"></i>
             Delete
           </button>
@@ -618,7 +618,7 @@ export default {
             <i class="bi bi-arrow-clockwise"></i>
             Try again
           </button>
-          <button class="btn btn-outline-danger" @click="deleteThemeAction">
+          <button class="btn btn-outline-danger" @click="openDeleteModal">
             <i class="bi bi-trash"></i>
             Delete
           </button>
@@ -629,7 +629,7 @@ export default {
     <!-- action buttons -->
 
     <div v-if="isReady && loadState === 'loaded'" class="d-flex justify-content-end mt-4">
-      <button class="btn btn-danger" :disabled="deleted || confirmed" @click="deleteThemeAction">
+      <button class="btn btn-danger" :disabled="deleted || confirmed" @click="openDeleteModal">
         <i class="bi bi-trash"></i>
         Delete
       </button>
