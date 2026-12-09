@@ -1,26 +1,33 @@
 <script>
 import {createTheme, fetchThemes} from '@/js/themes-api.js';
 import CreateModal from "@/components/modal/CreateVocabulary.vue";
+import DataState from "@/components/DataState.vue";
 
 export default {
   name: 'Themes',
-  components: {CreateModal},
+  components: {
+    CreateModal,
+    DataState
+  },
   data() {
     return {
       themes: [],
+      loadState: 'loading',
     };
-  },
-  computed: {
-    hasThemes() {
-      return this.themes && this.themes.length > 0;
-    },
   },
   methods: {
     async getData() {
+      this.loadState = 'loading';
       try {
         const response = await fetchThemes();
+        if (!response.ok) {
+          this.loadState = 'error';
+          return;
+        }
         this.themes = await response.json();
+        this.loadState = this.themes.length ? 'loaded' : 'empty';
       } catch (err) {
+        this.loadState = 'error';
         console.error('Failed to load themes:', err);
       }
     },
@@ -61,8 +68,11 @@ export default {
   <div class="p-4 d-flex justify-content-start">
     <h4 class="m-0">Library</h4>
   </div>
-  <!-- card grid -->
-  <div v-if="hasThemes" id="themes" class="p-4">
+  <!-- card grid, or data state message -->
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading themes…" />
+  <DataState v-else-if="loadState === 'error'" state="error" title="Themes could not be loaded" />
+  <DataState v-else-if="loadState === 'empty'" state="empty" title="No themes yet" message="You haven’t created any theme yet" />
+  <div v-else-if="loadState === 'loaded'" id="themes" class="p-4">
     <div class="d-flex justify-content-end mb-3" style="gap: 20px">
       <button class="btn btn-sm btn-outline-primary" @click="showCreateModal">
         <i class="bi bi-plus"></i> New Theme
@@ -94,8 +104,7 @@ export default {
       </div>
     </div>
   </div>
-  <div v-else class="p-4 text-center mt-5">
-    <p class="lead">You haven’t created any theme yet.</p>
+  <div v-if="loadState === 'empty'" class="px-4 text-center">
     <button class="btn btn-sm btn-outline-primary" @click="showCreateModal">Create first theme</button>
   </div>
   <CreateModal ref="createModal" :on-submit="addTheme" modal-name="theme"/>

@@ -18,7 +18,13 @@ export default {
   },
   computed: {
     icon() {
-      return this.state === 'error' ? 'bi-exclamation-circle' : 'bi-info-circle';
+      const icons = {
+        empty: 'bi-inbox',
+        error: 'bi-exclamation-circle',
+        partial: 'bi-exclamation-triangle'
+      };
+
+      return icons[this.state];
     }
   }
 };
@@ -30,10 +36,9 @@ export default {
       :class="{
         'data-state-empty': state === 'empty',
         'data-state-error': state === 'error',
-        'alert alert-warning': state === 'partial'
+        'data-state-warning': state === 'partial'
       }"
-      :role="state === 'error' || state === 'partial' ? 'alert' : 'status'"
-      aria-live="polite"
+      :role="state === 'error' ? 'alert' : 'status'"
       :aria-busy="state === 'loading'"
   >
     <span v-if="state === 'loading'" class="spinner-border" aria-hidden="true"></span>
@@ -51,6 +56,10 @@ export default {
 
 .data-state-error {
   color: #842029;
+}
+
+.data-state-warning {
+  color: #664d03;
 }
 
 .data-state-icon {
