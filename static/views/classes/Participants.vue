@@ -6,33 +6,58 @@ export default {
   data() {
     return {
       newUserIdentity: "",
-      inputError: ""
+      inputError: "",
+      submitState: 'ready',
+      revokingUsers: [],
+      assignErrorMessage: '',
+      failedRevokeUsers: []
     };
   },
   methods: {
     async handleAssignUser() {
-      if (!this.newUserIdentity.trim()) {
+      const identity = this.newUserIdentity.trim();
+      if (!identity) {
         this.inputError = "User identity cannot be empty!";
         return;
       }
       this.inputError = "";
+      if (this.submitState !== 'ready') return;
+      this.submitState = 'saving';
+      this.assignErrorMessage = '';
       try {
-        await assignUser(this.classInfo?.classId, this.newUserIdentity);
-        this.classInfo.participants.push(this.newUserIdentity);
-        this.newUserIdentity = "";
-      } catch (error) {
-        console.error("Error assigning user:", error);
+        const response = await assignUser(this.classInfo?.classId, identity);
+        if (!response?.ok) {
+          this.assignErrorMessage = 'Participant could not be assigned.';
+          return;
+        }
+        this.classInfo.participants.push(identity);
+        if (this.newUserIdentity.trim() === identity) {
+          this.newUserIdentity = "";
+        }
+      } catch {
+        this.assignErrorMessage = 'Participant could not be assigned.';
+      } finally {
+        this.submitState = 'ready';
       }
     },
     async handleRevokeUser(userIdentity) {
+      if (this.revokingUsers.includes(userIdentity)) return;
+      this.revokingUsers.push(userIdentity);
+      this.failedRevokeUsers = this.failedRevokeUsers.filter(user => user !== userIdentity);
       try {
-        await revokeUser(this.classInfo?.classId, userIdentity);
+        const response = await revokeUser(this.classInfo?.classId, userIdentity);
+        if (!response?.ok) {
+          this.failedRevokeUsers.push(userIdentity);
+          return;
+        }
         const index = this.classInfo.participants.indexOf(userIdentity);
         if (index !== -1) {
           this.classInfo.participants.splice(index, 1);
         }
-      } catch (error) {
-        console.error("Error revoking user:", error);
+      } catch {
+        this.failedRevokeUsers.push(userIdentity);
+      } finally {
+        this.revokingUsers = this.revokingUsers.filter(user => user !== userIdentity);
       }
     }
   }
@@ -50,16 +75,21 @@ export default {
           class="form-control form-control-sm"
           placeholder="User identity, or email"
       />
-      <button type="submit" class="btn btn-outline-success btn-sm btn-equals" style="width: 90px;">
-        Assign
+      <button type="submit" class="btn btn-outline-success btn-sm btn-equals" style="width: 90px;" :disabled="submitState !== 'ready'">
+        {{ submitState === 'saving' ? 'Assigning…' : 'Assign' }}
       </button>
     </form>
     <!-- users list (below) -->
+    <div v-if="inputError" class="text-danger small" role="alert">{{ inputError }}</div>
+    <div v-if="assignErrorMessage" class="text-danger small" role="alert">{{ assignErrorMessage }}</div>
     <h6 class="pt-3">{{ this.classInfo.participants?.length }} participant(s)</h6>
     <ul v-if="this.classInfo.participants.length > 0" class="access-list">
       <li class="py-2 d-flex align-items-center" v-for="user in this.classInfo.participants" :key="user">
-        <span class="px-2 me-auto">{{ user }}</span>
-        <button class="btn btn-outline-danger btn-sm btn-equals" @click="handleRevokeUser(user)">Revoke</button>
+        <div class="px-2 me-auto d-flex flex-column">
+          <span>{{ user }}</span>
+          <span v-if="failedRevokeUsers.includes(user)" class="text-danger small" role="alert">Could not revoke access for {{ user }}.</span>
+        </div>
+        <button class="btn btn-outline-danger btn-sm btn-equals" @click="handleRevokeUser(user)" :disabled="revokingUsers.includes(user)">{{ revokingUsers.includes(user) ? 'Revoking…' : 'Revoke' }}</button>
       </li>
     </ul>
     <p v-else class="text-muted text-center">No users assigned yet.</p>

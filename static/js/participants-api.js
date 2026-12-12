@@ -17,7 +17,7 @@ export function assignUser(classId, userIdentity) {
 
     let request = new Request(`${classAPI}/${classId}/assign`, initObject);
     return fetch(request)
-        .catch((err) => console.log("HTTP error: ", err));
+        .catch((err) => { console.error("HTTP error: ", err); throw err; });
 }
 
 export function revokeUser(classId, userIdentity) {
@@ -37,5 +37,5 @@ export function revokeUser(classId, userIdentity) {
 
     let request = new Request(`${classAPI}/${classId}/revoke`, initObject);
     return fetch(request)
-        .catch((err) => console.log("HTTP error: ", err));
+        .catch((err) => { console.error("HTTP error: ", err); throw err; });
 }
