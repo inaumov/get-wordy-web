@@ -1,33 +1,41 @@
 <script>
+import {useRouter} from "vue-router";
+import {addExplanation} from '@/js/explanations-api.js';
 import ExplanationForm from "@/components/words/ExplanationForm.vue";
 
-import {addExplanation} from '@/js/explanations-api.js';
-import {textToArray} from '@/js/utils.js';
-
 export default {
-  components: {ExplanationForm},
-  props: ['vocabId'],
+  components: {
+    ExplanationForm
+  },
+  setup() {
+    let router = useRouter();
+    return {router}
+  },
+  props: ['classId', 'vocabId'],
   data() {
     return {
-      card: {}
+      card: Object,
+      submitState: 'ready',
+      errorMessage: ''
     }
   },
   methods: {
-    handleFormSubmit: function () {
-      let form = document.getElementById('word-explanation-form');
-      let formData = new FormData(form);
-
-      const requestModel = {
-        value: formData.get('word'),
-        transcription: formData.get('transcription'),
-        explanation: {
-          partOfSpeech: formData.get('parts'),
-          meaning: formData.get('meaning'),
-          inContext: textToArray(formData.get('sentences')),
-          collocations: textToArray(formData.get('collocations'))
+    async handleFormSubmit(requestModel) {
+      if (this.submitState === 'saving') return;
+      this.submitState = 'saving';
+      this.errorMessage = '';
+      try {
+        const response = await addExplanation(this.vocabId, requestModel);
+        if (!response?.ok) {
+          this.errorMessage = 'Word explanation could not be created.';
+          return;
         }
-      };
-      addExplanation(this.vocabId, requestModel);
+        await this.router.push({name: 'vocabulary', params: {classId: this.classId, vocabId: this.vocabId}});
+      } catch {
+        this.errorMessage = 'Word explanation could not be created.';
+      } finally {
+        this.submitState = 'ready';
+      }
     }
   },
 };
@@ -35,7 +43,7 @@ export default {
 </script>
 
 <template>
-  <ExplanationForm :onSubmit="handleFormSubmit" :model="{}"/>
+  <ExplanationForm :model="{}" :pending="submitState === 'saving'" :error-message="errorMessage" @submit="handleFormSubmit"/>
 </template>
 
 <style>

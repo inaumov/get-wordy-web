@@ -10,7 +10,7 @@ export function fetchExplanation(vocabId, wordId) {
 
     let getRequest = new Request(vocabulariesAPI + "/" + vocabId + "/explanations/" + wordId, initObject);
     return fetch(getRequest)
-        .catch(err => console.log("HTTP error: ", err));
+        .catch(err => { console.error("HTTP error: ", err); throw err; });
 }
 
 export function addExplanation(vocabId, wordData) {
@@ -25,7 +25,7 @@ export function addExplanation(vocabId, wordData) {
     };
     let createRequest = new Request(vocabulariesAPI + "/" + vocabId + "/explanations", initObject);
     return fetch(createRequest)
-        .catch(err => console.log("HTTP error: ", err));
+        .catch(err => { console.error("HTTP error: ", err); throw err; });
 }
 
 export function editExplanation(vocabId, wordData) {
@@ -41,5 +41,5 @@ export function editExplanation(vocabId, wordData) {
 
     let updateRequest = new Request(vocabulariesAPI + "/" + vocabId + "/explanations", initObject);
     return fetch(updateRequest)
-        .catch(err => console.log("HTTP error: ", err));
+        .catch(err => { console.error("HTTP error: ", err); throw err; });
 }

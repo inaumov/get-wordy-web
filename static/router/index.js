@@ -117,6 +117,7 @@ const router = createRouter({
                     component: () => import('@/views/EditCardView.vue'),
                     props: (route) => (
                         {
+                            classId: route.params.classId,
                             vocabId: route.params.vocabId,
                             wordId: route.params.wordId
                         }

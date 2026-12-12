@@ -1,25 +1,20 @@
 <script>
+import {textToArray} from '@/js/utils.js';
+
 export default {
   name: "ExplanationForm",
   props: {
-    model: {
-      type: Object,
-      default: {
-        lemma: "",
-        transcription: "",
-        explanation: {
-          partOfSpeech: "",
-          meaning: "",
-          collocations: [],
-          inContext: []
-        }
-      }
+    model: Object,
+    pending: {
+      type: Boolean,
+      default: false
     },
-    onSubmit: {
-      type: Function,
-      required: true
+    errorMessage: {
+      type: String,
+      default: ''
     }
   },
+  emits: ['submit'],
   data() {
     return {
       parts: ["noun", "pronoun", "verb", "adjective", "adverb", "phrasal verb", "phrase"],
@@ -39,6 +34,21 @@ export default {
     labels() {
       return !!this.model ? this.config.editForm : this.config.addForm; // true if editing an existing entry
     },
+  },
+  methods: {
+    onSubmit(event) {
+      const formData = new FormData(event.currentTarget);
+      this.$emit('submit', {
+        lemma: formData.get('lemma'),
+        transcription: formData.get('transcription'),
+        explanation: {
+          partOfSpeech: formData.get('parts'),
+          meaning: formData.get('meaning'),
+          inContext: textToArray(formData.get('sentences')),
+          collocations: textToArray(formData.get('collocations'))
+        }
+      });
+    }
   }
 }
 </script>
@@ -50,16 +60,17 @@ export default {
   <div class="container p-4 d-flex justify-content-center">
     <div class="w-100" style="max-width: 800px;">
       <h2 class="mb-4">{{ labels.formHeader }}</h2>
-      <form id="word-explanation-form" @submit.prevent="onSubmit">
-        <!-- First row: Word and Part of Speech -->
+      <form @submit.prevent="onSubmit">
+        <div v-if="errorMessage" class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+        <!-- First row: lemma and Part of Speech -->
         <div class="row mb-3">
           <div class="col-6">
-            <label for="word" class="form-label">Word or a phrase<i>*</i></label>
+            <label for="lemma" class="form-label">Word or a phrase<i>*</i></label>
             <input
                 type="text"
                 class="form-control"
-                name="word"
-                id="word"
+                name="lemma"
+                id="lemma"
                 :value="model?.lemma || ''"
                 autocomplete="off"
                 required
@@ -123,7 +134,7 @@ export default {
                 autocomplete="off"
                 required
             />
-            <small class="form-text text-muted">Provide the most relevant meaning of the word.</small>
+            <small class="form-text text-muted">Provide the most relevant meaning.</small>
           </div>
         </div>
 
@@ -165,8 +176,8 @@ export default {
         <div class="row py-4">
           <div class="d-flex justify-content-end gap-2">
             <router-link :to="{ name: 'vocabulary' }" class="btn btn-secondary" title="Back">Cancel</router-link>
-            <button type="submit" class="btn btn-primary">
-              {{ labels.btnName }}
+            <button type="submit" class="btn btn-primary" :disabled="pending">
+              {{ pending ? 'Saving…' : labels.btnName }}
             </button>
           </div>
         </div>

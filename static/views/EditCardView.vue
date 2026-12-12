@@ -1,8 +1,7 @@
 <script>
-import ExplanationForm from "@/components/words/ExplanationForm.vue";
-
+import {useRouter} from "vue-router";
 import {fetchExplanation, editExplanation} from '@/js/explanations-api.js';
-import {textToArray} from '@/js/utils.js';
+import ExplanationForm from "@/components/words/ExplanationForm.vue";
 import DataState from "@/components/DataState.vue";
 
 export default {
@@ -10,20 +9,28 @@ export default {
     ExplanationForm,
     DataState
   },
-  props: ['vocabId', 'wordId'],
+  setup() {
+    let router = useRouter();
+    return {router}
+  },
+  props: ['classId', 'vocabId', 'wordId'],
   data() {
     return {
-      card: {},
-      loadState: 'loading'
+      card: Object,
+      loadState: 'loading',
+      submitState: 'ready',
+      errorMessage: ''
     }
   },
   methods: {
     async getData() {
       this.loadState = 'loading';
+      this.errorMessage = '';
       try {
         const response = await fetchExplanation(this.vocabId, this.wordId);
         if (!response.ok) {
           this.loadState = 'error';
+          this.errorMessage = 'Word explanation could not be loaded.';
           return;
         }
         this.card = {...await response.json()};
@@ -31,24 +38,26 @@ export default {
       } catch (error) {
         this.loadState = 'error';
         console.error('Failed to load word explanation:', error);
+        this.errorMessage = 'Word explanation could not be loaded.';
       }
     },
-    handleFormEdit: function () {
-      let form = document.getElementById('word-explanation-form');
-      let formData = new FormData(form);
-
-      let requestModel = {
-        wordId: this.wordId,
-        lemma: formData.get('word'),
-        transcription: formData.get('transcription'),
-        explanation: {
-          partOfSpeech: formData.get('parts'),
-          meaning: formData.get('meaning'),
-          inContext: textToArray(formData.get('sentences')),
-          collocations: textToArray(formData.get('collocations'))
+    async handleFormEdit(requestModel) {
+      if (this.submitState === 'saving') return;
+      this.submitState = 'saving';
+      this.errorMessage = '';
+      try {
+        requestModel.wordId = this.wordId;
+        const response = await editExplanation(this.vocabId, requestModel);
+        if (!response?.ok) {
+          this.errorMessage = 'Word explanation could not be updated.';
+          return;
         }
-      };
-      editExplanation(this.vocabId, requestModel);
+        await this.router.push({name: 'vocabulary', params: {classId: this.classId, vocabId: this.vocabId}});
+      } catch {
+        this.errorMessage = 'Word explanation could not be updated.';
+      } finally {
+        this.submitState = 'ready';
+      }
     }
   },
   created() {
@@ -60,8 +69,8 @@ export default {
 
 <template>
   <DataState v-if="loadState === 'loading'" state="loading" title="Loading word explanation…"/>
-  <DataState v-else-if="loadState === 'error'" state="error" title="Word explanation could not be loaded"/>
-  <ExplanationForm v-else :model="this.card" :onSubmit="handleFormEdit"/>
+  <DataState v-else-if="loadState === 'error'" state="error" :title="errorMessage"/>
+  <ExplanationForm v-else :model="this.card" :pending="submitState === 'saving'" :error-message="errorMessage" @submit="handleFormEdit"/>
 </template>
 
 <style>
