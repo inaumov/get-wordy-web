@@ -31,7 +31,9 @@ export default {
       wordsList: [],
       updateTime: '',
       deleted: false,
-      loadState: 'loading'
+      loadState: 'loading',
+      removingWords: [],
+      errorMessage: ''
     }
   },
   methods: {
@@ -97,28 +99,33 @@ export default {
       }
     },
     async handleAddToVocabulary(wordExplanation) {
-      if (!this.vocabularyContains(wordExplanation)) {
-        let response = await addToVocabulary(this.classId, this.vocabId, wordExplanation.wordId);
-        if (response.ok) {
-          let itemAdded = await response.json();
-          if (itemAdded.wordId) {
-            console.log(itemAdded)
-            this.wordsList.push(itemAdded);
-          }
-        } else {
-          alert('Error');
-        }
-      } else {
-        alert('This word is already added.');
+      if (this.vocabularyContains(wordExplanation)) return false;
+      try {
+        const response = await addToVocabulary(this.classId, this.vocabId, wordExplanation.wordId);
+        if (!response.ok) return false;
+        const itemAdded = await response.json();
+        if (itemAdded.wordId) this.wordsList.push(itemAdded);
+        return true;
+      } catch {
+        return false;
       }
     },
     async handleRemoveItemAction(wordId) {
-      let response = await removeFromVocabulary(this.classId, this.vocabId, wordId);
-      if (response.ok) {
-        const index = this.wordsList.findIndex(obj => obj['wordId'] === wordId)
-        this.wordsList.splice(index, 1)
-      } else {
-        alert('Error');
+      if (this.removingWords.includes(wordId)) return;
+      this.removingWords.push(wordId);
+      this.errorMessage = '';
+      try {
+        const response = await removeFromVocabulary(this.classId, this.vocabId, wordId);
+        if (!response.ok) {
+          this.errorMessage = 'Word could not be removed from this class vocabulary.';
+          return;
+        }
+        const index = this.wordsList.findIndex(obj => obj['wordId'] === wordId);
+        if (index !== -1) this.wordsList.splice(index, 1);
+      } catch {
+        this.errorMessage = 'Word could not be removed from this class vocabulary.';
+      } finally {
+        this.removingWords = this.removingWords.filter(id => id !== wordId);
       }
     },
     vocabularyContains(wordExplanation) {
@@ -219,7 +226,8 @@ export default {
       </div>
     </div>
 
-    <search class="p-4" @add-to-vocabulary="handleAddToVocabulary" :vocab-word-ids="this.ids"/>
+    <search class="p-4" :on-add-to-vocabulary="handleAddToVocabulary" :vocab-word-ids="this.ids"/>
+    <div v-if="errorMessage" class="alert alert-danger mx-4" role="alert">{{ errorMessage }}</div>
     <DataState v-if="hasNoWords" state="empty" title="No words in this class vocabulary" message="Add words to make them available to the class" />
     <wordsheet-table v-else class="p-4 pt-5" v-bind="{items: this.wordsList}">
       <template #actions="{ row }">
@@ -234,6 +242,7 @@ export default {
         <button
             class="btn btn-md"
             @click="handleRemoveItemAction(row?.wordId)"
+            :disabled="removingWords.includes(row?.wordId)"
             title="Remove"
         >
           <i class="bi bi-x-lg"></i>

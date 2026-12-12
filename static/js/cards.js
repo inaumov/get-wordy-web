@@ -28,14 +28,6 @@ export function saveProgress(vocabId, wordIds) {
     }).catch(handleError);
 }
 
-export function deleteCard(vocabId, wordId) {
-    return fetch(`${vocabsAPI}/${vocabId}/words`, {
-        method: 'DELETE',
-        headers: jsonHeaders,
-        body: JSON.stringify({wordId})
-    }).catch(handleError);
-}
-
 export function resetProgress(vocabId, wordId) {
     return fetch(`${vocabsAPI}/${vocabId}/cards/${wordId}/resetProgress`, {
         method: 'PUT'
@@ -45,6 +37,14 @@ export function resetProgress(vocabId, wordId) {
 export function addToVocabulary(vocabId, wordId) {
     return fetch(`${vocabsAPI}/${vocabId}/words`, {
         method: 'POST',
+        headers: jsonHeaders,
+        body: JSON.stringify({wordId})
+    }).catch(handleError);
+}
+
+export function removeFromVocabulary(vocabId, wordId) {
+    return fetch(`${vocabsAPI}/${vocabId}/words`, {
+        method: 'DELETE',
         headers: jsonHeaders,
         body: JSON.stringify({wordId})
     }).catch(handleError);

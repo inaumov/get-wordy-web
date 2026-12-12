@@ -8,6 +8,10 @@ export default {
     DataState
   },
   props: {
+    onAddToVocabulary: {
+      type: Function,
+      default: null
+    },
     vocabWordIds: {
       type: Array,
       required: false,
@@ -24,6 +28,8 @@ export default {
       loading: false, // SEARCH loading
       searchError: '',
       noResults: false,
+      addPending: {},
+      addErrors: {},
     };
   },
   methods: {
@@ -73,17 +79,32 @@ export default {
       return "available";
     },
 
-    addExplanation(explanation, idx) {
+    async addExplanation(explanation, idx) {
       if (this.getStatus(idx) !== "available") return;
-
-      this.selectedIndexes.push(idx);
+      this.addPending[idx] = true;
+      this.addErrors[idx] = '';
       const copy = {
         wordId: explanation.wordId ?? explanation.id ?? null,
         lemma: this.foundExplanations.lemma,
         transcription: this.foundExplanations.transcription,
         explanation: {...explanation}
       };
-      this.$emit("add-to-vocabulary", copy);
+      try {
+        if (this.onAddToVocabulary) {
+          const added = await this.onAddToVocabulary(copy);
+          if (!added) {
+            this.addErrors[idx] = 'Word could not be added to this vocabulary.';
+            return;
+          }
+        } else {
+          this.$emit("add-to-vocabulary", copy);
+        }
+        this.selectedIndexes.push(idx);
+      } catch {
+        this.addErrors[idx] = 'Word could not be added to this vocabulary.';
+      } finally {
+        this.addPending[idx] = false;
+      }
     }
   }
 };
@@ -210,9 +231,11 @@ export default {
             <button
                 v-if="getStatus(idx) === 'available'"
                 class="btn btn-success btn-sm"
+                :disabled="addPending[idx]"
                 @click="addExplanation(explanation, idx)"
             >
-              <i class="bi bi-plus-circle"></i> Add
+              <i v-if="!addPending[idx]" class="bi bi-plus-circle"></i>
+              {{ addPending[idx] ? 'Adding…' : 'Add' }}
             </button>
 
             <button
@@ -231,6 +254,7 @@ export default {
               <i class="bi bi-check2-all"></i> Already in vocab
             </button>
           </div>
+          <div v-if="addErrors[idx]" class="text-danger small mt-1" role="alert">{{ addErrors[idx] }}</div>
         </div>
       </div>
     </div>

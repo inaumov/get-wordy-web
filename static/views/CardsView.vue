@@ -1,4 +1,5 @@
 <script>
+import {useRouter} from "vue-router";
 import CardsTable from "@/components/cards/CardsTable.vue";
 import Search from "@/components/Search.vue";
 import {
@@ -7,8 +8,7 @@ import {
   updateName,
   updatePicture
 } from "@/js/dictionaries.js";
-import {fetchCards} from '@/js/cards.js';
-import {addToVocabulary} from "@/js/cards.js";
+import {fetchCards, addToVocabulary, resetProgress, removeFromVocabulary} from '@/js/cards.js';
 import PictureEditor from "@/components/modal/PictureEditor.vue";
 import RenameModal from "@/components/modal/RenameModal.vue";
 import DeleteModal from "@/components/modal/DeleteModal.vue";
@@ -23,16 +23,22 @@ export default {
     DeleteModal,
     DataState
   },
+  setup() {
+    let router = useRouter();
+    return {router}
+  },
   props: ['vocabId'],
   data() {
     return {
-      vocabulary: {},
+      vocabulary: Object,
       cards: [],
       pictureLoaded: false,
       loadState: 'loading',
       vocabularyLoaded: false,
       cardsLoaded: false,
       loadErrorTitle: '',
+      submitStates: {},
+      errorMessages: {},
     }
   },
   methods: {
@@ -78,20 +84,54 @@ export default {
         this.loadState = 'loaded';
       }
     },
-    async addWord(wordExplanation) {
-      if (!this.vocabularyContains(wordExplanation)) {
-        let response = await addToVocabulary(this.vocabId, wordExplanation.wordId);
-        if (response.ok) {
-          let itemAdded = await response.json();
-          if (itemAdded.wordId) {
-            console.log(itemAdded)
-            this.cards.push(itemAdded);
-          }
-        } else {
-          alert('Error');
+    async handleAddToVocabulary(wordExplanation) {
+      if (this.vocabularyContains(wordExplanation)) return false;
+      try {
+        const response = await addToVocabulary(this.vocabId, wordExplanation.wordId);
+        if (!response.ok) return false;
+        const itemAdded = await response.json();
+        if (itemAdded.wordId) this.cards.push(itemAdded);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    async resetScore(card) {
+      const wordId = card.wordId;
+      if (this.submitStates[wordId]) return;
+      this.submitStates[wordId] = 'resetting';
+      this.errorMessages[wordId] = '';
+      try {
+        const response = await resetProgress(this.vocabId, wordId);
+        if (!response.ok) {
+          this.errorMessages[wordId] = 'Card progress could not be reset.';
+          return;
         }
-      } else {
-        alert('This word is already added.');
+        card.score = 0;
+        card.status = '';
+      } catch {
+        this.errorMessages[wordId] = 'Card progress could not be reset.';
+      } finally {
+        delete this.submitStates[wordId];
+      }
+    },
+    async deleteCard(card) {
+      const wordId = card.wordId;
+      if (this.submitStates[wordId]) return;
+      this.submitStates[wordId] = 'deleting';
+      this.errorMessages[wordId] = '';
+      try {
+        const response = await removeFromVocabulary(this.vocabId, wordId);
+        if (!response.ok) {
+          this.errorMessages[wordId] = 'Card could not be deleted.';
+          return;
+        }
+        const index = this.cards.findIndex(item => item.wordId === wordId);
+        if (index !== -1) this.cards.splice(index, 1);
+      } catch {
+        this.errorMessages[wordId] = 'Card could not be deleted.';
+      } finally {
+        delete this.submitStates[wordId];
       }
     },
     vocabularyContains(wordExplanation) {
@@ -117,7 +157,7 @@ export default {
     async deleteVocabulary() {
       const response = await deleteUserVocabulary(this.vocabId);
       if (!response.ok) throw await this.responseError(response);
-      await this.$router.push({name: 'user-vocabularies'});
+      await this.router.push({name: 'user-vocabularies'});
     },
     async savePicture(pictureUrl) {
       const response = await updatePicture(this.vocabId, pictureUrl);
@@ -212,8 +252,23 @@ export default {
     </div>
   </div>
 
-  <search class="p-4" v-if="vocabularyLoaded && !viewOnly" @add-to-vocabulary="addWord" :vocab-word-ids="this.ids"/>
-  <cards-table v-if="cardsLoaded && cards.length" v-bind="{vocabId: this.vocabId, cards: this.cards}"/>
+  <search class="p-4" v-if="vocabularyLoaded && !viewOnly" :on-add-to-vocabulary="handleAddToVocabulary" :vocab-word-ids="this.ids"/>
+  <CardsTable v-if="cardsLoaded && cards.length" :cards="cards">
+    <template #actions="{ row }">
+      <div class="d-flex flex-column align-items-end">
+        <div class="d-flex">
+          <button class="btn btn-lg" @click="resetScore(row)" v-if="row.status === 'POSTPONED' || row.status === 'LEARNT'"
+                  title="Reset score" :disabled="!!submitStates[row.wordId]">
+            <i class="bi bi-arrow-repeat"></i>
+          </button>
+          <button class="btn btn-lg" @click="deleteCard(row)" title="Delete" :disabled="!!submitStates[row.wordId]">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+        <div v-if="errorMessages[row.wordId]" class="text-danger small" role="alert">{{ errorMessages[row.wordId] }}</div>
+      </div>
+    </template>
+  </CardsTable>
   <DataState v-else-if="cardsLoaded" state="empty" title="No vocabulary cards yet added" />
   </template>
 
