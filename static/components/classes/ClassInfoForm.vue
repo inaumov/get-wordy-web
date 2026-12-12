@@ -1,6 +1,16 @@
 <script>
 export default {
-  props: ['classInfo'],
+  props: {
+    classInfo: Object,
+    pending: {
+      type: Boolean,
+      default: false
+    },
+    errorMessage: {
+      type: String,
+      default: ''
+    }
+  },
   data() {
     return {
       days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
@@ -62,6 +72,7 @@ export default {
       this.classInfo.timeSlots.splice(index, 1);
     },
   },
+  emits: ['classInfoSubmit']
 };
 
 </script>
@@ -70,6 +81,7 @@ export default {
   <div class="container mt-5 d-flex justify-content-center">
     <div class="w-100" style="max-width: 800px;">
       <form id="start-class-form" @submit.prevent="onSubmit">
+        <div v-if="errorMessage" class="alert alert-danger" role="alert">{{ errorMessage }}</div>
 
         <!-- first row: class name and class format -->
         <div class="row mb-3">
@@ -190,7 +202,7 @@ export default {
         <!-- submit / back Buttons -->
         <div class="row py-4">
           <div class="d-flex flex-column align-items-end">
-            <button type="submit" class="btn btn-secondary">Submit</button>
+            <button type="submit" class="btn btn-secondary" :disabled="pending">{{ pending ? 'Saving…' : 'Submit' }}</button>
           </div>
         </div>
       </form>

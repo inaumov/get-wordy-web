@@ -5,31 +5,35 @@ import ClassInfoForm from "@/components/classes/ClassInfoForm.vue";
 export default {
   components: {ClassInfoForm},
   props: ['classInfo'],
-  setup(props) {
-    console.log("Prop classInfo in setup:", props.classInfo);
-    return {};
-  },
   data() {
+    return {
+      submitState: 'ready',
+      errorMessage: ''
+    };
   },
   methods: {
-    onUpdate(updatedClassInfo) {
-      updateClassInfo({
-        classId: this.classInfo.classId,
-        ...updatedClassInfo
-      })
-          .then(response => {
-            if (response.ok) {
-              console.log('Class info updated');
-              this.$emit('success'); // bubble up to top-level
-            }
-          })
-          .catch(error => console.error('Error updating class info:', error));
+    async onUpdate(updatedClassInfo) {
+      if (this.submitState === 'saving') return;
+      this.submitState = 'saving';
+      this.errorMessage = '';
+      try {
+        const response = await updateClassInfo({classId: this.classInfo.classId, ...updatedClassInfo});
+        if (!response.ok) {
+          this.errorMessage = 'Class details could not be updated.';
+          return;
+        }
+        this.$emit('success');
+      } catch {
+        this.errorMessage = 'Class details could not be updated.';
+      } finally {
+        this.submitState = 'ready';
+      }
     }
   },
-  emits: ['classInfoSubmit', 'success']
+  emits: ['success']
 };
 </script>
 
 <template>
-  <ClassInfoForm :classInfo="this.classInfo" @classInfoSubmit="onUpdate"/>
+  <ClassInfoForm :classInfo="this.classInfo" :pending="submitState === 'saving'" :error-message="errorMessage" @classInfoSubmit="onUpdate"/>
 </template>
