@@ -7,6 +7,10 @@ export default {
     AddVocabularyModal
   },
   props: {
+    pending: {
+      type: Boolean,
+      default: false
+    },
     classInfo: {
       type: Object,
       required: true,
@@ -94,17 +98,17 @@ export default {
       <!-- Class actions -->
       <ul class="dropdown-menu">
         <li>
-          <a class="dropdown-item" href="#" @click="editClass">
+          <a class="dropdown-item" href="#" :class="{ disabled: pending }" @click.prevent="!pending && editClass()">
             Edit Class
           </a>
         </li>
         <li>
-          <a class="dropdown-item" href="#" @click="updateActivation">
+          <a class="dropdown-item" href="#" :class="{ disabled: pending }" @click.prevent="!pending && updateActivation()">
             {{ classInfo.isActive ? 'Disable' : 'Enable' }} Class
           </a>
         </li>
         <li>
-          <a class="dropdown-item" style="color: firebrick" href="#" @click="deleteClass">
+          <a class="dropdown-item" style="color: firebrick" href="#" :class="{ disabled: pending }" @click.prevent="!pending && deleteClass()">
             Delete Class
           </a>
         </li>

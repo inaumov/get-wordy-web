@@ -9,7 +9,7 @@ import DataState from "@/components/DataState.vue";
 
 export default {
   props: ['classId', 'day'],
-  name: "ClassDetails",
+  name: "ClassDashboard",
   components: {
     ClassInfoCard,
     Vocabularies,
@@ -25,6 +25,8 @@ export default {
     return {
       isEditMode: false,
       loadState: 'loading',
+      submitState: 'ready',
+      errorMessage: '',
       classInfo: {
         participants: []
       }
@@ -53,24 +55,42 @@ export default {
       this.isEditMode = false;
     },
     async onActivation() {
+      if (this.submitState !== 'ready') return;
+      this.submitState = 'activating';
+      this.errorMessage = '';
+      try {
       let active = !this.classInfo.isActive;
       const response = await classActivation(this.classId, active);
+      if (!response.ok) {
+        this.errorMessage = 'Class activation could not be updated.';
+        return;
+      }
       if (response.ok) {
         await this.getData(false) // reload because of schedule reset
       }
-      if (!response.ok) {
-        const err = await response.json();
-        console.log("Failed to send class activation request", err)
+      } catch {
+        this.errorMessage = 'Class activation could not be updated.';
+      } finally {
+        this.submitState = 'ready';
       }
     },
     async onDelete() {
+      if (this.submitState !== 'ready') return;
+      this.submitState = 'deleting';
+      this.errorMessage = '';
+      try {
       const response = await deleteClass(this.classId);
+      if (!response.ok) {
+        this.errorMessage = 'Class could not be deleted.';
+        return;
+      }
       if (response.ok) {
         this.navigateToClasses();
       }
-      if (!response.ok) {
-        const err = await response.json();
-        console.log("Failed to delete a class", err)
+      } catch {
+        this.errorMessage = 'Class could not be deleted.';
+      } finally {
+        this.submitState = 'ready';
       }
     },
     navigateToClasses() {
@@ -99,10 +119,15 @@ export default {
   <DataState v-else-if="loadState === 'error'" state="error" title="Class details could not be loaded"/>
 
   <ClassInfoCard v-else-if="!isEditMode && loadState === 'loaded'" :class-info="this.classInfo" class="px-4"
+                 :pending="submitState !== 'ready'"
                  @edit="showEditForm"
                  @activation="onActivation"
                  @delete="onDelete"
   />
+  <p v-if="submitState !== 'ready'" class="text-muted mx-4" role="status">
+    {{ submitState === 'activating' ? 'Updating class status…' : 'Deleting class…' }}
+  </p>
+  <div v-if="errorMessage" class="alert alert-danger mx-4" role="alert">{{ errorMessage }}</div>
 
   <div v-if="!this.isEditMode" class="container-fluid p-4">
     <!-- page content -->
