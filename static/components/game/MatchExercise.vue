@@ -13,6 +13,9 @@ export default {
   },
   methods: {
     next: function () {
+      if (this.savingProgress) {
+        return;
+      }
       this.nextCard();
       this.prepareMatches();
     },
@@ -89,8 +92,10 @@ export default {
       </div>
     </div>
     <div class="col pb-5 text-center">
-      <button type="button" id="nextCardBtn" class="btn btn-md btn-secondary" v-on:click="next()" disabled="disabled">
-        <i class="bi bi-arrow-right-square"></i> Continue
+      <p v-if="progressError" class="text-danger" role="alert">{{ progressError }}</p>
+      <button type="button" id="nextCardBtn" class="btn btn-md btn-secondary" v-on:click="next()"
+              :disabled="!canContinue || savingProgress">
+        <i class="bi bi-arrow-right-square"></i> {{ savingProgress ? 'Saving…' : 'Continue' }}
       </button>
     </div>
   </div>

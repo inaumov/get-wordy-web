@@ -3,7 +3,6 @@ import {shuffle} from "@/js/utils.js";
 import {saveProgress} from "@/js/cards.js";
 
 export default {
-  name: 'base-exercise',
   props: ['vocabId', 'cards'],
   data() {
     return {
@@ -15,9 +14,12 @@ export default {
       shuffledCards: [],
       nextIndex: 0,
       nextCardNumber: 1,
+      canContinue: false,
       isExerciseDone: false,
       correctAnswers: [],
-      appraisal: 'Good'
+      appraisal: 'Good',
+      savingProgress: false,
+      progressError: ''
     }
   },
   methods: {
@@ -28,12 +30,16 @@ export default {
       this.nextIndex++;
     },
     nextCard: function () {
+      if (this.savingProgress) {
+        return;
+      }
       if (this.isFinish()) {
         this.finishExercise();
         return;
       }
       this.displayed = this.shuffledCards[this.nextIndex++];
       this.nextCardNumber++;
+      this.canContinue = false;
     },
     shuffleCards() {
       this.shuffledCards = shuffle(this.cards);
@@ -55,8 +61,7 @@ export default {
       }
     },
     enableNextButton() {
-      let nextCardButton = document.getElementById("nextCardBtn");
-      nextCardButton.removeAttribute('disabled');
+      this.canContinue = true;
     },
     isFinish() {
       return this.nextIndex >= this.totalCards;
@@ -70,19 +75,25 @@ export default {
         this.appraisal = 'Pity';
       }
     },
-    finishExercise() {
-      if (this.correctAnswers === 0) {
+    async finishExercise() {
+      if (this.savingProgress) {
         return;
       }
-      saveProgress(this.vocabId, this.correctAnswers)
-          .then(response => {
-            if (!response.ok) {
-              // todo notification
-            }
-            this.isExerciseDone = true;
-            this.setAppraisalCaption();
-            console.log("Submitting exercise results. Response.status =", response.status);
-          });
+      this.savingProgress = true;
+      this.progressError = '';
+      try {
+        const response = await saveProgress(this.vocabId, this.correctAnswers);
+        if (!response.ok) {
+          this.progressError = 'Exercise progress could not be saved. Please try again.';
+          return;
+        }
+        this.isExerciseDone = true;
+        this.setAppraisalCaption();
+      } catch {
+        this.progressError = 'Exercise progress could not be saved. Please try again.';
+      } finally {
+        this.savingProgress = false;
+      }
     },
   },
 }
