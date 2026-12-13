@@ -8,7 +8,8 @@ export default {
   extends: Exercise,
   data() {
     return {
-      preparedMatches: []
+      preparedMatches: [],
+      answeredCardId: null
     }
   },
   methods: {
@@ -16,40 +17,25 @@ export default {
       if (this.savingProgress) {
         return;
       }
+      const currentCardIsFinal = this.isFinish();
       this.nextCard();
-      this.prepareMatches();
+      if (!currentCardIsFinal) {
+        this.answeredCardId = null;
+        this.prepareMatches();
+      }
     },
     onAnswered: function (answeredCardId) {
+      if (this.savingProgress || this.answeredCardId !== null) {
+        return;
+      }
       let wordId = this.displayed['wordId'];
       const isAnswerCorrect = answeredCardId === wordId;
-      // pre save card id
+      this.answeredCardId = answeredCardId;
+      this.highlightAnswer(isAnswerCorrect);
       if (isAnswerCorrect) {
         this.preSaveAnswer(wordId);
       }
-      highlightAnswer();
-      disableAllAnswers(this.cards.map((card) => card['wordId']));
       this.enableNextButton();
-
-      function highlightAnswer() {
-        let elementId = "answerBtn_" + answeredCardId;
-        let answerBtn = document.getElementById(elementId);
-        let icon = document.createElement("i");
-        if (isAnswerCorrect) {
-          icon.className = "bi bi-check-square-fill";
-          icon.style = "color:limegreen"; // green
-        } else {
-          icon.className = "bi bi-x-square-fill";
-          icon.style = "color:crimson"; // red
-        }
-        answerBtn.prepend(icon, document.createTextNode(" "));
-      }
-
-      function disableAllAnswers(wordIds) {
-        wordIds.forEach(function (wordId) {
-          let button = document.getElementById("answerBtn_" + wordId);
-          button.setAttribute('disabled', 'disabled');
-        });
-      }
     },
     prepareMatches: function () {
       const arr = shuffle(this.cards);
@@ -87,12 +73,17 @@ export default {
     <div class="container text-center mb-4" id="answer-buttons">
       <div class="row justify-content-md-center">
         <div class="col" v-for="answer in preparedMatches">
-          <button class="btn btn-lg border-0" v-on:click="onAnswered(answer['id'])"
-                  v-bind:id="`answerBtn_${answer['id']}`">
+          <button class="btn btn-md px-3" :class="answeredCardId === answer.id ? (answerCorrect ? 'btn-success' : 'btn-danger') : 'btn-outline-secondary'"
+                  v-on:click="onAnswered(answer['id'])" :disabled="answeredCardId !== null || savingProgress">
             {{ answer['lemma'] }}
           </button>
         </div>
       </div>
+    </div>
+    <div v-if="answeredCardId !== null" class="alert text-center"
+         :class="answerCorrect ? 'alert-success' : 'alert-danger'" role="status">
+      <span v-if="answerCorrect">Correct!</span>
+      <span v-else>Not quite. The correct answer is <strong>{{ displayed.lemma }}</strong>.</span>
     </div>
     <div class="col pb-5 text-center">
       <p v-if="progressError" class="text-danger" role="alert">{{ progressError }}</p>
@@ -111,10 +102,6 @@ export default {
 
 div#match-exercise .card {
   background: rgba(255, 115, 0, 0.10);
-}
-
-div#match-exercise button i {
-  color: rgb(185, 87, 84)
 }
 
 </style>

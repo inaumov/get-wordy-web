@@ -9,33 +9,34 @@ export default {
   data() {
     return {
       spellingExercise: {},
-      answer: '',
+      answer: ''
     }
-  },
-  watch: {
-    answer: {
-      handler(input) {
-        let wordId = this.displayed['wordId'];
-        let allAnswers = new Set([this.displayed.lemma, this.spellingExercise['matchedWords']]);
-        if (allAnswers.has(input)) {
-          this.highlightAnswer(true);
-          this.enableNextButton();
-          this.preSaveAnswer(wordId);
-        } else {
-          this.highlightAnswer(false);
-        }
-      },
-      deep: true,
-    },
   },
   methods: {
     next: function () {
       if (this.savingProgress) {
         return;
       }
+      const currentCardIsFinal = this.isFinish();
       this.nextCard();
-      this.spellingExercise = this.getRandomSentence(this.displayed);
-      this.answer = '';
+      if (!currentCardIsFinal) {
+        this.spellingExercise = this.getRandomSentence(this.displayed);
+        this.answer = '';
+      }
+    },
+    checkAnswer() {
+      if (this.canContinue || this.savingProgress || !this.answer.trim()) {
+        return;
+      }
+      const allAnswers = [this.displayed.lemma, this.spellingExercise['matchedWords']]
+          .filter(Boolean)
+          .map(answer => answer.trim());
+      const isAnswerCorrect = allAnswers.includes(this.answer.trim());
+      this.highlightAnswer(isAnswerCorrect);
+      if (isAnswerCorrect) {
+        this.preSaveAnswer(this.displayed.wordId);
+      }
+      this.enableNextButton();
     },
     getRandomSentence(card) {
       let arr = card['exerciseSentences'];
@@ -74,10 +75,20 @@ export default {
     <div class="container text-center" id="spelling-panel">
       <div class="row justify-content-md-center my-4">
         <div class="col">
-          <input class="text-center fs-4 mb-4" id="answer-input" v-model="answer" autocomplete="off"/>
-          <p class="text-center fs-4">
-            <i id="answer-check-icon" class="bi bi-question-square"></i>
-          </p>
+          <input class="text-center fs-4 mb-4" id="answer-input" v-model="answer" autocomplete="off"
+                 @keydown.enter.prevent="checkAnswer"
+                 :disabled="canContinue || savingProgress"/>
+          <div>
+            <button type="button" class="btn btn-outline-secondary mb-3" @click="checkAnswer"
+                    :disabled="canContinue || !answer.trim() || savingProgress">
+              Check answer
+            </button>
+          </div>
+          <div v-if="answerCorrect !== null" class="alert text-center"
+               :class="answerCorrect ? 'alert-success' : 'alert-danger'" role="status">
+            <span v-if="answerCorrect">Correct!</span>
+            <span v-else>Not quite. The answer is <strong>{{ displayed.lemma }}</strong>.</span>
+          </div>
         </div>
       </div>
     </div>

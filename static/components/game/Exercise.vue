@@ -15,6 +15,7 @@ export default {
       nextIndex: 0,
       nextCardNumber: 1,
       canContinue: false,
+      answerCorrect: null,
       isExerciseDone: false,
       correctAnswers: [],
       appraisal: 'Good',
@@ -40,6 +41,7 @@ export default {
       this.displayed = this.shuffledCards[this.nextIndex++];
       this.nextCardNumber++;
       this.canContinue = false;
+      this.answerCorrect = null;
     },
     shuffleCards() {
       this.shuffledCards = shuffle(this.cards);
@@ -64,14 +66,7 @@ export default {
       };
     },
     highlightAnswer(isAnswerCorrect) {
-      let icon = document.getElementById("answer-check-icon");
-      if (isAnswerCorrect) {
-        icon.className = "bi bi-check-square-fill";
-        icon.style = "color:limegreen"; // green
-      } else {
-        icon.className = "bi bi-x-square-fill";
-        icon.style = "color:crimson"; // red
-      }
+      this.answerCorrect = isAnswerCorrect;
     },
     enableNextButton() {
       this.canContinue = true;

@@ -1,16 +1,16 @@
 <script>
-import ShowResult from "@/components/game/ShowResults.vue";
 import Exercise from "./Exercise.vue";
 import {shuffle} from "@/js/utils.js"
 import ShowResults from "@/components/game/ShowResults.vue";
 
 export default {
-  components: {ShowResults, ShowResult},
+  components: {ShowResults},
   extends: Exercise,
   data() {
     return {
       letters: [],
       answeredLetters: [],
+      selectedLetterIndexes: [],
     }
   },
   watch: {
@@ -19,7 +19,7 @@ export default {
         if (inputLetters.length === this.letters.length) {
           let clearedInput = inputLetters
               .join('')
-              .replace('\xa0', ' ');
+              .replace(/\xa0/g, ' ');
           let isAnswerCorrect = clearedInput === this.displayed.lemma;
           // pre save card id
           if (isAnswerCorrect) {
@@ -38,25 +38,35 @@ export default {
       if (this.savingProgress) {
         return;
       }
+      const currentCardIsFinal = this.isFinish();
       this.nextCard();
-      this.prepareLetters();
-      this.answeredLetters = [];
+      if (!currentCardIsFinal) {
+        this.prepareLetters();
+        this.answeredLetters = [];
+        this.selectedLetterIndexes = [];
+      }
     },
     onClick: function (letter, index) {
-      this.disableLetterBtn(index);
+      if (this.savingProgress || this.answerCorrect !== null || this.selectedLetterIndexes.includes(index)) {
+        return;
+      }
+      this.selectedLetterIndexes.push(index);
       this.answeredLetters.push(letter);
-    },
-    disableLetterBtn(index) {
-      let button = document.getElementById("letterBtn_" + index);
-      button.setAttribute('disabled', 'true');
     },
     prepareLetters() {
       let str = this.displayed['lemma'];
       const actualArr = [...str];
-      let shuffledArr = [];
-      do {
-        shuffledArr = shuffle(str);
-      } while (actualArr.every((val, index) => val === shuffledArr[index])); // double check if shuffled well
+      let shuffledArr = shuffle(actualArr);
+      let attempts = 0;
+      while (actualArr.length > 1 && actualArr.every((val, index) => val === shuffledArr[index]) && attempts < 10) {
+        shuffledArr = shuffle(actualArr);
+        attempts++;
+      }
+      if (actualArr.length > 1
+          && actualArr.some(val => val !== actualArr[0])
+          && actualArr.every((val, index) => val === shuffledArr[index])) {
+        shuffledArr = actualArr.slice(1).concat(actualArr[0]);
+      }
       // fix for UI display
       this.letters = shuffledArr
           .map((val) => val.replace(/\s/g, '\xa0'));
@@ -95,7 +105,7 @@ export default {
         <div class="col">
           <button class="btn btn-light btn-lg border border-warning mx-2" v-on:click="onClick(letter, index)"
                   v-for="(letter, index) in letters"
-                  v-bind:id="`letterBtn_${index}`">
+                  :disabled="selectedLetterIndexes.includes(index) || answerCorrect !== null || savingProgress">
             {{ letter }}
           </button>
         </div>
@@ -105,9 +115,11 @@ export default {
           <p class="text-center fs-4" id="answer-output">
             {{ answeredLetters.join('') }}
           </p>
-          <p class="text-center fs-4">
-            <i id="answer-check-icon" class="bi bi-question-square"></i>
-          </p>
+          <div v-if="answerCorrect !== null" class="alert text-center"
+               :class="answerCorrect ? 'alert-success' : 'alert-danger'" role="status">
+            <span v-if="answerCorrect">Correct!</span>
+            <span v-else>Not quite. The correct answer is <strong>{{ displayed.lemma }}</strong>.</span>
+          </div>
         </div>
       </div>
     </div>
@@ -128,10 +140,6 @@ export default {
 
 div#unscramble-exercise .card {
   background: rgba(255, 115, 0, 0.10);
-}
-
-div#unscramble-exercise button i {
-  color: rgb(185, 87, 84)
 }
 
 </style>
