@@ -46,14 +46,7 @@ export default {
       }
     },
     finish: function () {
-      this.$emit("nextStep", 'SessionResults', this.cards, {
-        name: 'Spelling',
-        correct: this.correctAnswers.length,
-        total: this.totalCards,
-        missedWords: this.cards
-            .filter(card => !this.correctAnswers.includes(card.wordId))
-            .map(card => card.lemma)
-      });
+      this.$emit("nextStep", 'SessionResults', this.cards, this.getExerciseResult('Spelling'));
     }
   },
   mounted() {
@@ -97,7 +90,7 @@ export default {
     </div>
   </div>
   <show-results
-      v-bind="{nextAction: {caption: 'Finish', onAction: finish}, result: [appraisal, correctAnswers.length, totalCards]}"
+      v-bind="{exerciseName: 'Spelling', nextAction: {caption: 'Finish', onAction: finish}, result: [appraisal, correctAnswers.length, totalCards]}"
       v-else-if="isExerciseDone"/>
 </template>
 

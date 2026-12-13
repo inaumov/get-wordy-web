@@ -9,6 +9,19 @@ export default {
     totalAnswers() {
       return this.results.reduce((total, result) => total + result.total, 0);
     },
+    completedExerciseCount() {
+      return this.results.length;
+    },
+    completedExerciseLabel() {
+      return this.completedExerciseCount === 1 ? 'exercise' : 'exercises';
+    },
+    exerciseProgress() {
+      const resultsByName = new Map(this.results.map(result => [result.name, result]));
+      return ['Match', 'Unscramble', 'Spelling'].map(name => {
+        const result = resultsByName.get(name);
+        return result ? {...result, skipped: false} : {name, skipped: true};
+      });
+    },
     missedWords() {
       const words = this.results.reduce((allWords, result) => {
         return allWords.concat(result.missedWords || []);
@@ -31,14 +44,19 @@ export default {
         <h3 id="session-results-title" class="card-title mb-3">Practice complete!</h3>
         <div class="mb-4">
           <p class="display-5 mb-0">{{ correctAnswers }} <span class="text-muted">/ {{ totalAnswers }}</span></p>
-          <p class="text-muted mb-0">correct answers across the session</p>
+          <p class="text-muted mb-0">
+            correct answers across {{ completedExerciseCount }} completed {{ completedExerciseLabel }}
+          </p>
         </div>
 
         <div class="row g-2">
-          <div v-for="result in results" :key="result.name" class="col-12 col-sm-4">
-            <div class="border rounded h-100 p-3">
+          <div v-for="result in exerciseProgress" :key="result.name" class="col-12 col-sm-4">
+            <div class="border rounded h-100 p-3" :class="{'bg-light text-muted': result.skipped}">
               <h4 class="h6 fw-normal text-muted mb-2">{{ result.name }}</h4>
-              <p class="fs-4 fw-semibold mb-0">{{ result.correct }} / {{ result.total }}</p>
+              <p v-if="result.skipped" class="mb-0">
+                <span class="badge bg-light text-secondary border">Skipped</span>
+              </p>
+              <p v-else class="fs-4 fw-semibold mb-0">{{ result.correct }} / {{ result.total }}</p>
             </div>
           </div>
         </div>
@@ -51,7 +69,9 @@ export default {
             </span>
           </div>
         </div>
-        <p v-else class="mb-4">You got every word right across all three exercises.</p>
+        <p v-else class="mb-4">
+          No words to revisit from {{ completedExerciseCount }} completed {{ completedExerciseLabel }}.
+        </p>
 
         <div class="d-flex flex-wrap justify-content-center gap-2">
           <button type="button" class="btn btn-secondary text-white" @click="restart">

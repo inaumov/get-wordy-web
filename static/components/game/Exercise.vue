@@ -50,6 +50,19 @@ export default {
         this.correctAnswers.push(wordId);
       }
     },
+    getMissedWords() {
+      return this.cards
+          .filter(card => !this.correctAnswers.includes(card.wordId))
+          .map(card => card.lemma);
+    },
+    getExerciseResult(name) {
+      return {
+        name,
+        correct: this.correctAnswers.length,
+        total: this.totalCards,
+        missedWords: this.getMissedWords()
+      };
+    },
     highlightAnswer(isAnswerCorrect) {
       let icon = document.getElementById("answer-check-icon");
       if (isAnswerCorrect) {
@@ -67,12 +80,12 @@ export default {
       return this.nextIndex >= this.totalCards;
     },
     setAppraisalCaption() {
-      if (this.correctAnswers.length === this.totalCards) {
+      if (this.correctAnswers.length === 0) {
+        this.appraisal = 'Pity';
+      } else if (this.correctAnswers.length === this.totalCards) {
         this.appraisal = 'Excellent';
       } else if (this.correctAnswers.length === this.totalCards - 1) {
         this.appraisal = 'Great';
-      } else if (this.correctAnswers.length === 0) {
-        this.appraisal = 'Pity';
       }
     },
     async finishExercise() {

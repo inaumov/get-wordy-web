@@ -56,14 +56,10 @@ export default {
       this.preparedMatches = arr.map(i => ({id: i.wordId, lemma: i.lemma}));
     },
     nextExercise: function () {
-      this.$emit("nextStep", 'UnscrambleExercise', this.cards, {
-        name: 'Match',
-        correct: this.correctAnswers.length,
-        total: this.totalCards,
-        missedWords: this.cards
-            .filter(card => !this.correctAnswers.includes(card.wordId))
-            .map(card => card.lemma)
-      });
+      this.$emit("nextStep", 'UnscrambleExercise', this.cards, this.getExerciseResult('Match'));
+    },
+    finishSession: function () {
+      this.$emit("nextStep", 'SessionResults', this.cards, this.getExerciseResult('Match'));
     }
   },
   mounted() {
@@ -107,7 +103,7 @@ export default {
     </div>
   </div>
   <show-results
-      v-bind="{nextAction: {caption: 'Next', onAction: nextExercise}, result: [appraisal, correctAnswers.length, totalCards]}"
+      v-bind="{exerciseName: 'Match', nextAction: {caption: 'Continue to Unscramble', onAction: nextExercise}, finishAction: {caption: 'Finish', onAction: finishSession}, result: [appraisal, correctAnswers.length, totalCards]}"
       v-else-if="isExerciseDone"/>
 </template>
 
