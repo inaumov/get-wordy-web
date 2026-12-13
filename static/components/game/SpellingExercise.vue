@@ -46,7 +46,14 @@ export default {
       }
     },
     finish: function () {
-      this.$emit("nextStep", 'PlayGame');
+      this.$emit("nextStep", 'SessionResults', this.cards, {
+        name: 'Spelling',
+        correct: this.correctAnswers.length,
+        total: this.totalCards,
+        missedWords: this.cards
+            .filter(card => !this.correctAnswers.includes(card.wordId))
+            .map(card => card.lemma)
+      });
     }
   },
   mounted() {

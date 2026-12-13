@@ -62,7 +62,14 @@ export default {
           .map((val) => val.replace(/\s/g, '\xa0'));
     },
     nextExercise: function () {
-      this.$emit("nextStep", 'SpellingExercise', this.cards);
+      this.$emit("nextStep", 'SpellingExercise', this.cards, {
+        name: 'Unscramble',
+        correct: this.correctAnswers.length,
+        total: this.totalCards,
+        missedWords: this.cards
+            .filter(card => !this.correctAnswers.includes(card.wordId))
+            .map(card => card.lemma)
+      });
     }
   },
   mounted() {

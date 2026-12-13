@@ -56,7 +56,14 @@ export default {
       this.preparedMatches = arr.map(i => ({id: i.wordId, lemma: i.lemma}));
     },
     nextExercise: function () {
-      this.$emit("nextStep", 'UnscrambleExercise', this.cards);
+      this.$emit("nextStep", 'UnscrambleExercise', this.cards, {
+        name: 'Match',
+        correct: this.correctAnswers.length,
+        total: this.totalCards,
+        missedWords: this.cards
+            .filter(card => !this.correctAnswers.includes(card.wordId))
+            .map(card => card.lemma)
+      });
     }
   },
   mounted() {
