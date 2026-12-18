@@ -42,7 +42,7 @@ export function addToVocabulary(vocabId, wordId) {
     }).catch(handleError);
 }
 
-export function removeFromVocabulary(vocabId, wordId) {
+export function removeCardFromVocabulary(vocabId, wordId) {
     return fetch(`${vocabsAPI}/${vocabId}/words`, {
         method: 'DELETE',
         headers: jsonHeaders,

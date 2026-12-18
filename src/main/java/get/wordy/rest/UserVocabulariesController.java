@@ -147,7 +147,7 @@ public class UserVocabulariesController {
                                                      @PathVariable("vocabId") int vocabId,
                                                      @Valid @RequestBody WordIdRequest wordId) {
 
-        LOG.info("Deleting a word = {} from user vocabulary, id = {}, user = {}", wordId, vocabId, user.getName());
+        LOG.info("Removing a word = {} from user vocabulary, id = {}, user = {}", wordId, vocabId, user.getName());
 
         vocabularyService.removeFromVocabulary(createOwnerId(user), vocabId, wordId.wordId());
 

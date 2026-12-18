@@ -90,7 +90,7 @@ export function addToVocabulary(classId, vocabularyId, wordId) {
     }).catch(handleError);
 }
 
-export function removeFromVocabulary(classId, vocabularyId, wordId) {
+export function removeWordFromClassVocabulary(classId, vocabularyId, wordId) {
     return fetch(`${classAPI}/${classId}/vocabularies/${vocabularyId}/words`, {
         method: 'DELETE',
         headers: jsonHeaders,

@@ -1,6 +1,11 @@
 <script>
+import ConfirmationModal from "@/components/modal/ConfirmationModal.vue";
+
 export default {
   name: 'PictureEditor',
+  components: {
+    ConfirmationModal
+  },
   props: {
     vocabularyName: {
       type: String,
@@ -73,6 +78,15 @@ export default {
         this.loading = false;
       }
     },
+    requestRemove() {
+      this.$refs.removeConfirmation.open({
+        title: 'Remove vocabulary picture?',
+        message: `Remove the picture for “${this.vocabularyName}”?`,
+        confirmLabel: 'Remove picture',
+        pendingLabel: 'Removing…',
+        onConfirm: () => this.remove()
+      });
+    },
     async remove() {
       if (this.loading) return;
 
@@ -82,7 +96,7 @@ export default {
         await this.onRemove();
         this.visible = false;
       } catch (err) {
-        this.error = err.message || 'Could not remove the picture. Please try again.';
+        throw new Error(err.message || 'Could not remove the picture. Please try again.');
       } finally {
         this.loading = false;
       }
@@ -116,7 +130,7 @@ export default {
         Updating picture…
       </div>
       <div class="d-flex justify-content-between gap-2 mt-4">
-        <button class="btn btn-sm btn-outline-danger" :disabled="loading || !currentPictureUrl" @click="remove">
+        <button class="btn btn-sm btn-outline-danger" :disabled="loading || !currentPictureUrl" @click="requestRemove">
           Remove picture
         </button>
         <div class="d-flex gap-2">
@@ -128,6 +142,7 @@ export default {
       </div>
     </div>
   </div>
+  <ConfirmationModal ref="removeConfirmation"/>
 </template>
 
 <style scoped>

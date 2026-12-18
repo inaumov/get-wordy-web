@@ -136,7 +136,7 @@ public class ThemeController {
                                                 @PathVariable("themeId") int themeId,
                                                 @Valid @RequestBody WordIdRequest wordId) {
 
-        log.info("Deleting a word = {} from user theme, id = {}, user = {}", wordId, themeId, user.getName());
+        log.info("Removing a word = {} from user theme, id = {}, user = {}", wordId, themeId, user.getName());
 
         themeServiceWrapper.removeWordFromTheme(createUserOwnerId(user), themeId, wordId.wordId());
 
@@ -176,11 +176,13 @@ public class ThemeController {
     }
 
     @DeleteMapping(value = "/{themeId}/candidate-words")
-    public ResponseEntity<Void> removeFromTheme(Principal user,
-                                                @PathVariable("themeId") int themeId,
-                                                @Valid @RequestBody WordKey wordKey) {
+    public ResponseEntity<Void> removeCandidateWord(Principal user,
+                                                    @PathVariable("themeId") int themeId,
+                                                    @Valid @RequestBody WordKey wordKey) {
 
-        log.info("Deleting a candidate word = [{}:{}] from user theme, id = {}, user = {}", wordKey.partOfSpeech(), wordKey.partOfSpeech(), themeId, user.getName());
+        log.info("Removing a candidate word = [{}:{}] from user theme, id = {}, user = {}",
+                wordKey.lemma(), wordKey.partOfSpeech(), themeId, user.getName()
+        );
 
         themeServiceWrapper.removeCandidateWordsFromTheme(createUserOwnerId(user), themeId, wordKey);
         return ResponseEntity

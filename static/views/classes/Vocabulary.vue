@@ -3,6 +3,7 @@ import Search from "@/components/Search.vue";
 import RenameModal from "@/components/modal/RenameModal.vue";
 import WordsheetTable from "@/components/classes/WordsheetTable.vue";
 import DeleteModal from "@/components/modal/DeleteModal.vue";
+import ConfirmationModal from "@/components/modal/ConfirmationModal.vue";
 
 import {
   getVocabulary,
@@ -10,7 +11,7 @@ import {
   shareVocabulary,
   deleteVocabulary,
   addToVocabulary,
-  removeFromVocabulary
+  removeWordFromClassVocabulary
 } from '@/js/classes-api.js';
 import {formatDateTime} from "@/js/utils.js";
 import DataState from "@/components/DataState.vue";
@@ -20,6 +21,7 @@ export default {
     Search,
     RenameModal,
     DeleteModal,
+    ConfirmationModal,
     WordsheetTable,
     DataState
   },
@@ -33,7 +35,6 @@ export default {
       deleted: false,
       loadState: 'loading',
       removingWords: [],
-      errorMessage: ''
     }
   },
   methods: {
@@ -80,7 +81,7 @@ export default {
       if (response.ok) {
         this.deleted = true;
       } else {
-        alert("Error");
+        throw new Error('Vocabulary could not be deleted.');
       }
     },
     async addToLibrary() {
@@ -110,20 +111,25 @@ export default {
         return false;
       }
     },
-    async handleRemoveItemAction(wordId) {
+    removeWordAction(row) {
+      this.$refs.confirmationModal.open({
+        title: 'Remove word?',
+        message: `Remove “${row.lemma}” from this class vocabulary?`,
+        confirmLabel: 'Remove word',
+        pendingLabel: 'Removing…',
+        onConfirm: () => this.removeClassVocabularyWord(row.wordId)
+      });
+    },
+    async removeClassVocabularyWord(wordId) {
       if (this.removingWords.includes(wordId)) return;
       this.removingWords.push(wordId);
-      this.errorMessage = '';
       try {
-        const response = await removeFromVocabulary(this.classId, this.vocabId, wordId);
+        const response = await removeWordFromClassVocabulary(this.classId, this.vocabId, wordId);
         if (!response.ok) {
-          this.errorMessage = 'Word could not be removed from this class vocabulary.';
-          return;
+          throw new Error('Word could not be removed from this class vocabulary.');
         }
         const index = this.wordsList.findIndex(obj => obj['wordId'] === wordId);
         if (index !== -1) this.wordsList.splice(index, 1);
-      } catch {
-        this.errorMessage = 'Word could not be removed from this class vocabulary.';
       } finally {
         this.removingWords = this.removingWords.filter(id => id !== wordId);
       }
@@ -227,7 +233,6 @@ export default {
     </div>
 
     <search class="p-4" :on-add-to-vocabulary="handleAddToVocabulary" :vocab-word-ids="this.ids"/>
-    <div v-if="errorMessage" class="alert alert-danger mx-4" role="alert">{{ errorMessage }}</div>
     <DataState v-if="hasNoWords" state="empty" title="No words in this class vocabulary" message="Add words to make them available to the class" />
     <wordsheet-table v-else class="p-4 pt-5" v-bind="{items: this.wordsList}">
       <template #actions="{ row }">
@@ -241,7 +246,7 @@ export default {
 
         <button
             class="btn btn-md"
-            @click="handleRemoveItemAction(row?.wordId)"
+            @click="removeWordAction(row)"
             :disabled="removingWords.includes(row?.wordId)"
             title="Remove"
         >
@@ -271,6 +276,7 @@ export default {
         :item-name="this.name"
         :on-submit="deleteVocabulary"
     />
+    <ConfirmationModal ref="confirmationModal"/>
 
   </div>
 </template>

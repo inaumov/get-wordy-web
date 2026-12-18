@@ -1,7 +1,11 @@
 <script>
 import {assignUser, revokeUser} from "@/js/participants-api.js";
+import ConfirmationModal from "@/components/modal/ConfirmationModal.vue";
 
 export default {
+  components: {
+    ConfirmationModal
+  },
   props: ['classInfo'],
   data() {
     return {
@@ -9,8 +13,7 @@ export default {
       inputError: "",
       submitState: 'ready',
       revokingUsers: [],
-      assignErrorMessage: '',
-      failedRevokeUsers: []
+      assignErrorMessage: ''
     };
   },
   methods: {
@@ -40,22 +43,27 @@ export default {
         this.submitState = 'ready';
       }
     },
+    requestRevokeUser(userIdentity) {
+      this.$refs.confirmationModal.open({
+        title: 'Revoke participant access?',
+        message: `Remove ${userIdentity} from this class? They will lose access to this class.`,
+        confirmLabel: 'Revoke access',
+        pendingLabel: 'Revoking…',
+        onConfirm: () => this.handleRevokeUser(userIdentity)
+      });
+    },
     async handleRevokeUser(userIdentity) {
       if (this.revokingUsers.includes(userIdentity)) return;
       this.revokingUsers.push(userIdentity);
-      this.failedRevokeUsers = this.failedRevokeUsers.filter(user => user !== userIdentity);
       try {
         const response = await revokeUser(this.classInfo?.classId, userIdentity);
         if (!response?.ok) {
-          this.failedRevokeUsers.push(userIdentity);
-          return;
+          throw new Error(`Could not revoke access for ${userIdentity}.`);
         }
         const index = this.classInfo.participants.indexOf(userIdentity);
         if (index !== -1) {
           this.classInfo.participants.splice(index, 1);
         }
-      } catch {
-        this.failedRevokeUsers.push(userIdentity);
       } finally {
         this.revokingUsers = this.revokingUsers.filter(user => user !== userIdentity);
       }
@@ -87,13 +95,13 @@ export default {
       <li class="py-2 d-flex align-items-center" v-for="user in this.classInfo.participants" :key="user">
         <div class="px-2 me-auto d-flex flex-column">
           <span>{{ user }}</span>
-          <span v-if="failedRevokeUsers.includes(user)" class="text-danger small" role="alert">Could not revoke access for {{ user }}.</span>
         </div>
-        <button class="btn btn-outline-danger btn-sm btn-equals" @click="handleRevokeUser(user)" :disabled="revokingUsers.includes(user)">{{ revokingUsers.includes(user) ? 'Revoking…' : 'Revoke' }}</button>
+        <button class="btn btn-outline-danger btn-sm btn-equals" @click="requestRevokeUser(user)" :disabled="revokingUsers.includes(user)">{{ revokingUsers.includes(user) ? 'Revoking…' : 'Revoke' }}</button>
       </li>
     </ul>
     <p v-else class="text-muted text-center">No users assigned yet.</p>
   </div>
+  <ConfirmationModal ref="confirmationModal"/>
 </template>
 
 <style scoped>

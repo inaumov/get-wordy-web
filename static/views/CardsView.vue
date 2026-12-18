@@ -8,10 +8,11 @@ import {
   updateName,
   updatePicture
 } from "@/js/dictionaries.js";
-import {fetchCards, addToVocabulary, resetProgress, removeFromVocabulary} from '@/js/cards.js';
+import {fetchCards, addToVocabulary, resetProgress, removeCardFromVocabulary} from '@/js/cards.js';
 import PictureEditor from "@/components/modal/PictureEditor.vue";
 import RenameModal from "@/components/modal/RenameModal.vue";
 import DeleteModal from "@/components/modal/DeleteModal.vue";
+import ConfirmationModal from "@/components/modal/ConfirmationModal.vue";
 import DataState from "@/components/DataState.vue";
 
 export default {
@@ -21,6 +22,7 @@ export default {
     PictureEditor,
     RenameModal,
     DeleteModal,
+    ConfirmationModal,
     DataState
   },
   setup() {
@@ -38,7 +40,6 @@ export default {
       cardsLoaded: false,
       loadErrorTitle: '',
       submitStates: {},
-      errorMessages: {},
     }
   },
   methods: {
@@ -100,39 +101,49 @@ export default {
       const wordId = card.wordId;
       if (this.submitStates[wordId]) return;
       this.submitStates[wordId] = 'resetting';
-      this.errorMessages[wordId] = '';
       try {
         const response = await resetProgress(this.vocabId, wordId);
         if (!response.ok) {
-          this.errorMessages[wordId] = 'Card progress could not be reset.';
-          return;
+          throw new Error('Card progress could not be reset.');
         }
         card.score = 0;
         card.status = '';
-      } catch {
-        this.errorMessages[wordId] = 'Card progress could not be reset.';
       } finally {
         delete this.submitStates[wordId];
       }
     },
-    async deleteCard(card) {
+    requestResetScore(card) {
+      this.$refs.confirmationModal.open({
+        title: 'Reset card progress?',
+        message: `Reset progress for “${card.lemma}”? Its score and learning status will be cleared.`,
+        confirmLabel: 'Reset progress',
+        pendingLabel: 'Resetting…',
+        onConfirm: () => this.resetScore(card)
+      });
+    },
+    async removeCard(card) {
       const wordId = card.wordId;
       if (this.submitStates[wordId]) return;
-      this.submitStates[wordId] = 'deleting';
-      this.errorMessages[wordId] = '';
+      this.submitStates[wordId] = 'removing';
       try {
-        const response = await removeFromVocabulary(this.vocabId, wordId);
+        const response = await removeCardFromVocabulary(this.vocabId, wordId);
         if (!response.ok) {
-          this.errorMessages[wordId] = 'Card could not be deleted.';
-          return;
+          throw new Error('Card could not be removed from this vocabulary.');
         }
         const index = this.cards.findIndex(item => item.wordId === wordId);
         if (index !== -1) this.cards.splice(index, 1);
-      } catch {
-        this.errorMessages[wordId] = 'Card could not be deleted.';
       } finally {
         delete this.submitStates[wordId];
       }
+    },
+    requestRemoveCard(card) {
+      this.$refs.confirmationModal.open({
+        title: 'Remove card?',
+        message: `Remove “${card.lemma}” from this vocabulary?`,
+        confirmLabel: 'Remove card',
+        pendingLabel: 'Removing…',
+        onConfirm: () => this.removeCard(card)
+      });
     },
     vocabularyContains(wordExplanation) {
       return this.cards.some((item) => {
@@ -257,15 +268,14 @@ export default {
     <template #actions="{ row }">
       <div class="d-flex flex-column align-items-end">
         <div class="d-flex">
-          <button class="btn btn-lg" @click="resetScore(row)" v-if="row.status === 'POSTPONED' || row.status === 'LEARNT'"
+          <button class="btn btn-lg" @click="requestResetScore(row)" v-if="row.status === 'POSTPONED' || row.status === 'LEARNT'"
                   title="Reset score" :disabled="!!submitStates[row.wordId]">
             <i class="bi bi-arrow-repeat"></i>
           </button>
-          <button class="btn btn-lg" @click="deleteCard(row)" title="Delete" :disabled="!!submitStates[row.wordId]">
+          <button class="btn btn-lg" @click="requestRemoveCard(row)" title="Remove" :disabled="!!submitStates[row.wordId]">
             <i class="bi bi-x-lg"></i>
           </button>
         </div>
-        <div v-if="errorMessages[row.wordId]" class="text-danger small" role="alert">{{ errorMessages[row.wordId] }}</div>
       </div>
     </template>
   </CardsTable>
@@ -279,6 +289,7 @@ export default {
                :current-name="vocabulary.name || ''" :on-submit="renameVocabulary"/>
   <DeleteModal v-if="editAllowed" ref="deleteModal" modal-name="vocabulary"
                :item-name="vocabulary.name || ''" :on-submit="deleteVocabulary"/>
+  <ConfirmationModal ref="confirmationModal"/>
 
 </template>
 

@@ -6,6 +6,8 @@ import {classActivation, deleteClass, getClass} from "@/js/classes-api.js";
 import ClassInfoCard from "@/views/classes/ClassInfoCard.vue";
 import {useRouter} from "vue-router";
 import DataState from "@/components/DataState.vue";
+import DeleteModal from "@/components/modal/DeleteModal.vue";
+import ConfirmationModal from "@/components/modal/ConfirmationModal.vue";
 
 export default {
   props: ['classId', 'day'],
@@ -15,7 +17,9 @@ export default {
     Vocabularies,
     EditClass,
     Participants,
-    DataState
+    DataState,
+    DeleteModal,
+    ConfirmationModal
   },
   setup() {
     let router = useRouter();
@@ -26,7 +30,6 @@ export default {
       isEditMode: false,
       loadState: 'loading',
       submitState: 'ready',
-      errorMessage: '',
       classInfo: {
         participants: []
       }
@@ -54,47 +57,46 @@ export default {
     hideEditForm() {
       this.isEditMode = false;
     },
-    async onActivation() {
+    requestActivation() {
+      const active = !this.classInfo.isActive;
+      const action = active ? 'enable' : 'disable';
+      this.$refs.confirmationModal.open({
+        title: `${active ? 'Enable' : 'Disable'} class?`,
+        message: `Are you sure you want to ${action} the class “${this.classInfo.name}”?`,
+        confirmLabel: `${active ? 'Enable' : 'Disable'} class`,
+        pendingLabel: `${active ? 'Enabling' : 'Disabling'}…`,
+        onConfirm: () => this.onActivation(active)
+      });
+    },
+    async onActivation(active) {
       if (this.submitState !== 'ready') return;
       this.submitState = 'activating';
-      this.errorMessage = '';
       try {
-      let active = !this.classInfo.isActive;
-      const response = await classActivation(this.classId, active);
-      if (!response.ok) {
-        this.errorMessage = 'Class activation could not be updated.';
-        return;
-      }
-      if (response.ok) {
-        await this.getData(false) // reload because of schedule reset
-      }
-      } catch {
-        this.errorMessage = 'Class activation could not be updated.';
+        const response = await classActivation(this.classId, active);
+        if (!response.ok) {
+          throw new Error('Class activation could not be updated.');
+        }
+        await this.getData(false); // reload because of schedule reset
       } finally {
         this.submitState = 'ready';
       }
     },
+    openDeleteModal() {
+      this.$refs.deleteModal.open();
+    },
     async onDelete() {
       if (this.submitState !== 'ready') return;
       this.submitState = 'deleting';
-      this.errorMessage = '';
       try {
-      const response = await deleteClass(this.classId);
-      if (!response.ok) {
-        this.errorMessage = 'Class could not be deleted.';
-        return;
-      }
-      if (response.ok) {
+        const response = await deleteClass(this.classId);
+        if (!response.ok) throw new Error('Class could not be deleted.');
         this.navigateToClasses();
-      }
-      } catch {
-        this.errorMessage = 'Class could not be deleted.';
       } finally {
         this.submitState = 'ready';
       }
     },
     navigateToClasses() {
-      this.router.push({
+      return this.router.push({
         name: 'day-classes',
         params: {day: this.day}
       });
@@ -121,14 +123,12 @@ export default {
   <ClassInfoCard v-else-if="!isEditMode && loadState === 'loaded'" :class-info="this.classInfo" class="px-4"
                  :pending="submitState !== 'ready'"
                  @edit="showEditForm"
-                 @activation="onActivation"
-                 @delete="onDelete"
+                 @activation="requestActivation"
+                 @delete="openDeleteModal"
   />
   <p v-if="submitState !== 'ready'" class="text-muted mx-4" role="status">
     {{ submitState === 'activating' ? 'Updating class status…' : 'Deleting class…' }}
   </p>
-  <div v-if="errorMessage" class="alert alert-danger mx-4" role="alert">{{ errorMessage }}</div>
-
   <div v-if="!this.isEditMode" class="container-fluid p-4">
     <!-- page content -->
     <div class="row g-4">
@@ -144,6 +144,9 @@ export default {
              v-bind="{classInfo: this.classInfo}"
              @success="isEditMode = false"
   />
+  <DeleteModal ref="deleteModal" modal-name="class" :item-name="classInfo.name || 'class'"
+               :on-submit="onDelete"/>
+  <ConfirmationModal ref="confirmationModal"/>
 </template>
 
 <style scoped>

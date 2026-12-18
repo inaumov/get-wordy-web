@@ -5,6 +5,7 @@ import WordsheetTable from "@/components/classes/WordsheetTable.vue";
 import Search from "@/components/Search.vue";
 import DraftWords from "@/views/library/DraftWords.vue";
 import DeleteModal from "@/components/modal/DeleteModal.vue";
+import ConfirmationModal from "@/components/modal/ConfirmationModal.vue";
 import DataState from "@/components/DataState.vue";
 
 import {
@@ -37,6 +38,7 @@ export default {
     DraftWords,
     WordsheetTable,
     DeleteModal,
+    ConfirmationModal,
     Search,
     DataState
   },
@@ -228,14 +230,22 @@ export default {
       }
     },
 
-    async handleRemoveItemAction(wordId) {
-
+    removeWordAction(word) {
+      this.$refs.confirmationModal.open({
+        title: 'Remove theme word?',
+        message: `Remove “${word.lemma}” from this theme?`,
+        confirmLabel: 'Remove word',
+        pendingLabel: 'Removing…',
+        onConfirm: () => this.removeThemeWord(word.wordId)
+      });
+    },
+    async removeThemeWord(wordId) {
       const response = await removeFromTheme(this.themeId, wordId);
       if (response.ok) {
         this.words = this.words.filter(w => w.wordId !== wordId);
-      } else {
-        alert("Error");
+        return;
       }
+      throw new Error('Word could not be removed from this theme.');
     },
 
     async deleteThemeAction() {
@@ -244,16 +254,27 @@ export default {
       if (response.ok) {
         this.deleted = true;
         await this.$router.push({name: 'themes'});
-      } else {
-        alert("Error");
+        return;
       }
+      throw new Error('Theme could not be deleted.');
     },
 
-    async removeCandidateWord(index, lemma, partOfSpeech) {
+    removeCandidateWord(index, lemma, partOfSpeech) {
+      this.$refs.confirmationModal.open({
+        title: 'Remove candidate word?',
+        message: `Remove “${lemma}” (${partOfSpeech}) from the candidate draft?`,
+        confirmLabel: 'Remove candidate',
+        pendingLabel: 'Removing…',
+        onConfirm: () => this.removeThemeCandidateWord(index, lemma, partOfSpeech)
+      });
+    },
+    async removeThemeCandidateWord(index, lemma, partOfSpeech) {
       let response = await removeCandidateWord(this.themeId, lemma, partOfSpeech);
       if (response.ok) {
         this.candidateWords.splice(index, 1);
+        return;
       }
+      throw new Error('Candidate word could not be removed.');
     },
 
     themeContains(wordExplanation) {
@@ -454,7 +475,7 @@ export default {
       <wordsheet-table class="pt-5" :items="words">
         <template #actions="{ row }">
           <button class="btn"
-              @click="handleRemoveItemAction(row.wordId)"
+              @click="removeWordAction(row)"
               title="Remove"
           >
             <i class="bi bi-x-lg"></i>
@@ -660,6 +681,7 @@ export default {
       :item-name="theme.name"
       :on-submit="deleteThemeAction"
   />
+  <ConfirmationModal ref="confirmationModal"/>
 
 </template>
 
