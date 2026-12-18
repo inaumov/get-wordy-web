@@ -6,7 +6,10 @@ import Search from "@/components/Search.vue";
 import DraftWords from "@/views/library/DraftWords.vue";
 import DeleteModal from "@/components/modal/DeleteModal.vue";
 import ConfirmationModal from "@/components/modal/ConfirmationModal.vue";
+import InformationModal from "@/components/modal/InformationModal.vue";
 import DataState from "@/components/DataState.vue";
+import {useRoute, useRouter} from "vue-router";
+import {useAuth} from '@/js/auth-check.js';
 
 import {
   fetchTheme,
@@ -39,12 +42,22 @@ export default {
     WordsheetTable,
     DeleteModal,
     ConfirmationModal,
+    InformationModal,
     Search,
     DataState
   },
 
   props: ["themeId"],
+  setup() {
+    const router = useRouter();
+    const route = useRoute();
 
+    return {
+      router,
+      route,
+      ...useAuth()
+    };
+  },
   data() {
     return {
       theme: {},
@@ -101,6 +114,36 @@ export default {
   methods: {
 
     formatDateTime,
+
+    async initialize() {
+      const wordId = Number(this.route.query.addWordId);
+      if (Number.isInteger(wordId) && wordId > 0) {
+        try {
+          const response = await addToTheme(this.themeId, wordId);
+          if (!response?.ok) {
+            this.showManualAddNotice();
+          } else {
+            await this.router.replace({
+              query: {} // This preserves the current path and removes all query parameters.
+            });
+          }
+        } catch (error) {
+          console.error('Failed to add word to theme:', error);
+          this.showManualAddNotice();
+        }
+      }
+      const loaded = await this.getData();
+      if (loaded) {
+        this.resumeThemePolling();
+      }
+    },
+
+    showManualAddNotice() {
+      this.$refs.informationModal.open({
+        title: 'Word was not added to this theme',
+        message: 'The word explanation was created, but it could not be attached to this theme. You can add a word manually using Search.'
+      });
+    },
 
     async getData() {
       this.loadState = 'loading';
@@ -365,10 +408,7 @@ export default {
   },
 
   async mounted() {
-    const loaded = await this.getData();
-    if (loaded) {
-      this.resumeThemePolling();
-    }
+    await this.initialize();
   },
 
   beforeUnmount() {
@@ -383,8 +423,8 @@ export default {
     <router-link :to="{name:'themes'}" class="btn btn-secondary">Back</router-link>
   </div>
 
-  <DataState v-if="loadState === 'loading'" state="loading" title="Loading theme details…" />
-  <DataState v-else-if="loadState === 'error'" state="error" :title="loadErrorTitle" />
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading theme details…"/>
+  <DataState v-else-if="loadState === 'error'" state="error" :title="loadErrorTitle"/>
   <DataState v-else-if="startingOperation" state="loading"
              :title="startingOperation === 'generation' ? 'Starting word generation…' : 'Starting vocabulary preparation…'"
   />
@@ -431,6 +471,15 @@ export default {
 
         <ul class="dropdown-menu">
 
+          <li v-if="isReady && permissions?.includes('P_MANAGE_LEMMA')">
+            <router-link
+                :to="{name: 'add-explanation-theme', params: {themeId: this.themeId}}"
+                class="dropdown-item"
+            >
+              Add lemma manually
+            </router-link>
+          </li>
+
           <li>
             <a class="dropdown-item" href="#" @click.prevent="openRenameModal">
               Rename
@@ -458,10 +507,10 @@ export default {
     <div class="pb-5">
       <div class="d-flex justify-content-end pb-2 border-bottom">
         <small v-if="isEmpty" class="text-muted">
-            {{ `Created: ${formatDateTime(theme.createdAt)}` }}
+          {{ `Created: ${formatDateTime(theme.createdAt)}` }}
         </small>
         <small v-if="theme.lastModifiedAt" class="text-success">
-            {{ `Last Modified: ${formatDateTime(theme.lastModifiedAt)}` }}
+          {{ `Last Modified: ${formatDateTime(theme.lastModifiedAt)}` }}
         </small>
       </div>
     </div>
@@ -471,12 +520,18 @@ export default {
     <template v-if="isReady && loadState === 'loaded'">
 
       <search @add-to-vocabulary="handleAddToTheme" :vocab-word-ids="ids"/>
-
       <wordsheet-table class="pt-5" :items="words">
         <template #actions="{ row }">
+          <router-link v-if="permissions?.includes('P_MANAGE_LEMMA')"
+                       :to="{name: 'edit-explanation-theme', params: {themeId: this.themeId, wordId: row?.wordId}}"
+                       class="btn"
+                       title="Edit lemma"
+          >
+            <i class="bi bi-pencil-square"></i>
+          </router-link>
           <button class="btn"
-              @click="removeWordAction(row)"
-              title="Remove"
+                  @click="removeWordAction(row)"
+                  title="Remove"
           >
             <i class="bi bi-x-lg"></i>
           </button>
@@ -487,7 +542,7 @@ export default {
 
     <!-- partially loaded state -->
     <template v-else-if="isReady && loadState === 'partial'">
-      <DataState state="partial" :title="loadErrorTitle" />
+      <DataState state="partial" :title="loadErrorTitle"/>
     </template>
 
     <!-- empty draft state -->
@@ -558,7 +613,7 @@ export default {
 
     <!-- partially loaded state -->
     <template v-else-if="isDraft && loadState === 'partial'">
-      <DataState state="partial" :title="loadErrorTitle" />
+      <DataState state="partial" :title="loadErrorTitle"/>
     </template>
 
     <!-- confirmed / waiting for service -->
@@ -682,6 +737,7 @@ export default {
       :on-submit="deleteThemeAction"
   />
   <ConfirmationModal ref="confirmationModal"/>
+  <InformationModal ref="informationModal"/>
 
 </template>
 
