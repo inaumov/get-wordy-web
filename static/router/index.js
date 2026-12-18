@@ -109,7 +109,13 @@ const router = createRouter({
                     path: '/Classes/:classId/Vocabularies/:vocabId/Explanation',
                     name: 'add-explanation',
                     component: () => import('@/views/AddCardView.vue'),
-                    props: true
+                    props: (route) => (
+                        {
+                            ...route.params,
+                            parentType: 'class',
+                            parentId: route.params.vocabId
+                        }
+                    )
                 },
                 {
                     path: '/Classes/:classId/Vocabularies/:vocabId/Explanation/:wordId',
@@ -119,9 +125,23 @@ const router = createRouter({
                         {
                             classId: route.params.classId,
                             vocabId: route.params.vocabId,
-                            wordId: route.params.wordId
+                            wordId: route.params.wordId,
+                            parentType: 'class',
+                            parentId: route.params.vocabId
                         }
                     ),
+                },
+                {
+                    path: '/Library/:themeId/Explanation',
+                    name: 'add-theme-explanation',
+                    component: () => import('@/views/AddCardView.vue'),
+                    props: (route) => ({parentType: 'theme', parentId: route.params.themeId, themeId: route.params.themeId})
+                },
+                {
+                    path: '/Library/:themeId/Explanation/:wordId',
+                    name: 'edit-theme-explanation',
+                    component: () => import('@/views/EditCardView.vue'),
+                    props: (route) => ({parentType: 'theme', parentId: route.params.themeId, themeId: route.params.themeId, wordId: route.params.wordId})
                 },
         {
             path: '/User/MyClasses/:classId/Vocabularies/:vocabId/Cards',

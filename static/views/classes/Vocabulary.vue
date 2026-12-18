@@ -15,6 +15,7 @@ import {
 } from '@/js/classes-api.js';
 import {formatDateTime} from "@/js/utils.js";
 import DataState from "@/components/DataState.vue";
+import {useAuth} from '@/js/auth-check.js';
 
 export default {
   components: {
@@ -26,6 +27,9 @@ export default {
     DataState
   },
   props: ['classId', 'vocabId'],
+  setup() {
+    return useAuth();
+  },
   data() {
     return {
       name: '',
@@ -233,10 +237,13 @@ export default {
     </div>
 
     <search class="p-4" :on-add-to-vocabulary="handleAddToVocabulary" :vocab-word-ids="this.ids"/>
+    <div v-if="permissions?.includes('P_MANAGE_LEMMA')" class="d-flex justify-content-end px-4">
+      <router-link :to="{name: 'add-explanation', params: {classId, vocabId}}" class="btn btn-outline-primary">Add explanation</router-link>
+    </div>
     <DataState v-if="hasNoWords" state="empty" title="No words in this class vocabulary" message="Add words to make them available to the class" />
     <wordsheet-table v-else class="p-4 pt-5" v-bind="{items: this.wordsList}">
       <template #actions="{ row }">
-        <router-link
+        <router-link v-if="permissions?.includes('P_MANAGE_LEMMA')"
             :to="{ name: 'edit-explanation', params: { vocabId: vocabId, wordId: row?.wordId } }"
             class="btn btn-md"
             title="Edit word explanation"

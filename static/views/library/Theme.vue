@@ -7,6 +7,7 @@ import DraftWords from "@/views/library/DraftWords.vue";
 import DeleteModal from "@/components/modal/DeleteModal.vue";
 import ConfirmationModal from "@/components/modal/ConfirmationModal.vue";
 import DataState from "@/components/DataState.vue";
+import {useAuth} from '@/js/auth-check.js';
 
 import {
   fetchTheme,
@@ -44,7 +45,9 @@ export default {
   },
 
   props: ["themeId"],
-
+  setup() {
+    return useAuth();
+  },
   data() {
     return {
       theme: {},
@@ -471,9 +474,15 @@ export default {
     <template v-if="isReady && loadState === 'loaded'">
 
       <search @add-to-vocabulary="handleAddToTheme" :vocab-word-ids="ids"/>
+      <div v-if="permissions?.includes('P_MANAGE_LEMMA')" class="d-flex justify-content-end pt-3">
+        <router-link :to="{name: 'add-theme-explanation', params: {themeId}}" class="btn btn-outline-primary">Add explanation</router-link>
+      </div>
 
       <wordsheet-table class="pt-5" :items="words">
         <template #actions="{ row }">
+          <router-link v-if="permissions?.includes('P_MANAGE_LEMMA')" :to="{name: 'edit-theme-explanation', params: {themeId, wordId: row?.wordId}}" class="btn" title="Edit word explanation">
+            <i class="bi bi-pencil-square"></i>
+          </router-link>
           <button class="btn"
               @click="removeWordAction(row)"
               title="Remove"
