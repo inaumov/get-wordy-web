@@ -73,6 +73,7 @@ export default {
 </script>
 
 <template>
+  <div>
   <div class="class-access-container">
     <!-- assign new user (top & centered) -->
     <h5 class="pb-2 border-bottom">Participants</h5>
@@ -102,6 +103,7 @@ export default {
     <p v-else class="text-muted text-center">No users assigned yet.</p>
   </div>
   <ConfirmationModal ref="confirmationModal"/>
+  </div>
 </template>
 
 <style scoped>

@@ -90,7 +90,7 @@ export default {
       try {
         const response = await deleteClass(this.classId);
         if (!response.ok) throw new Error('Class could not be deleted.');
-        this.navigateToClasses();
+        await this.navigateToClasses();
       } finally {
         this.submitState = 'ready';
       }
