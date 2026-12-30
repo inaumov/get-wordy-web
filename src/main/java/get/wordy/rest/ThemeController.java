@@ -128,7 +128,7 @@ public class ThemeController {
                 .toUri()
         );
         WordResponse response = toWordResponse(addedToTheme);
-        return new ResponseEntity<>(response, headers, HttpStatus.ACCEPTED);
+        return new ResponseEntity<>(response, headers, HttpStatus.OK);
     }
 
     @DeleteMapping(value = "/{themeId}/words")
