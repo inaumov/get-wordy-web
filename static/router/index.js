@@ -109,19 +109,53 @@ const router = createRouter({
                     path: '/Classes/:classId/Vocabularies/:vocabId/Explanation',
                     name: 'add-explanation',
                     component: () => import('@/views/AddCardView.vue'),
-                    props: true
+                    props: (route) => ({
+                        returnRoute: {
+                            name: 'vocabulary',
+                            params: {
+                                classId: route.params.classId,
+                                vocabId: route.params.vocabId
+                            }
+                        }
+                    })
                 },
                 {
                     path: '/Classes/:classId/Vocabularies/:vocabId/Explanation/:wordId',
                     name: 'edit-explanation',
                     component: () => import('@/views/EditCardView.vue'),
-                    props: (route) => (
-                        {
-                            classId: route.params.classId,
-                            vocabId: route.params.vocabId,
-                            wordId: route.params.wordId
+                    props: (route) => ({
+                        wordId: route.params.wordId,
+                        returnRoute: {
+                            name: 'vocabulary',
+                            params: {
+                                classId: route.params.classId,
+                                vocabId: route.params.vocabId
+                            }
                         }
-                    ),
+                    })
+                },
+                {
+                    path: '/Library/:themeId/Explanation',
+                    name: 'add-explanation-theme',
+                    component: () => import('@/views/AddCardView.vue'),
+                    props: (route) => ({
+                        returnRoute: {
+                            name: 'theme-preview',
+                            params: {themeId: route.params.themeId}
+                        }
+                    })
+                },
+                {
+                    path: '/Library/:themeId/Explanation/:wordId',
+                    name: 'edit-explanation-theme',
+                    component: () => import('@/views/EditCardView.vue'),
+                    props: (route) => ({
+                        wordId: route.params.wordId,
+                        returnRoute: {
+                            name: 'theme-preview',
+                            params: {themeId: route.params.themeId}
+                        }
+                    })
                 },
         {
             path: '/User/MyClasses/:classId/Vocabularies/:vocabId/Cards',

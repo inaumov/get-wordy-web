@@ -48,8 +48,8 @@ CREATE TABLE IF NOT EXISTS group_authorities
 );
 
 INSERT INTO groups (id, group_name)
-VALUES (11, 'individual_users');
+VALUES (1, 'individual_users');
 INSERT INTO groups (id, group_name)
-VALUES (12, 'learners');
+VALUES (2, 'learners');
 INSERT INTO groups (id, group_name)
-VALUES (13, 'teachers');
+VALUES (3, 'teachers');

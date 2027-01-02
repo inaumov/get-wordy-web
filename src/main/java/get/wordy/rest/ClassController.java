@@ -271,7 +271,7 @@ public class ClassController {
                 .toUri()
         );
         WordResponse response = toWordResponse(addedToVocabulary);
-        return new ResponseEntity<>(response, headers, HttpStatus.CREATED);
+        return new ResponseEntity<>(response, headers, HttpStatus.OK);
     }
 
     @DeleteMapping(value = "/{classId}/vocabularies/{vocabId}/words")

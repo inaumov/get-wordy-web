@@ -1,16 +1,13 @@
 package get.wordy.rest;
 
-import get.wordy.core.ClassVocabularyService;
+import get.wordy.core.api.IWordExplanationService;
 import get.wordy.core.api.bean.Word;
-import get.wordy.core.api.id.OwnerId;
 import get.wordy.model.Explanation;
 import get.wordy.model.WordEditRequest;
 import get.wordy.model.WordRequest;
 import get.wordy.model.WordResponse;
-import jakarta.servlet.http.HttpServlet;
 import jakarta.validation.Valid;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,83 +17,62 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.security.Principal;
 
+@Slf4j
 @RestController
-@RequestMapping(value = "/vocabularies")
-@PreAuthorize("hasAuthority('P_MANAGE_CLASSES')")
-public class ExplanationsController extends HttpServlet {
-    private static final Logger LOG = LoggerFactory.getLogger(ExplanationsController.class);
+@RequestMapping("/explanations")
+@PreAuthorize("hasAuthority('P_MANAGE_LEMMA')")
+public class ExplanationsController {
 
-    private final ClassVocabularyService vocabularyService;
+    private final IWordExplanationService explanationsService;
 
-    public ExplanationsController(ClassVocabularyService classVocabularyService) {
-        this.vocabularyService = classVocabularyService;
+    public ExplanationsController(IWordExplanationService explanationsService) {
+        this.explanationsService = explanationsService;
     }
 
-    @GetMapping(value = "/{vocabId}/explanations/{wordId}")
+    @GetMapping("/{wordId}")
     public ResponseEntity<WordResponse> getExplanation(Principal user,
-                                                       @PathVariable("vocabId") int vocabId,
-                                                       @PathVariable("wordId") int wordId) {
+                                                       @PathVariable int wordId) {
+        log.info("Getting word explanation with ID = {} for user = {}", wordId, user.getName());
 
-        LOG.info("Getting word explanation = {} for the user = {}, vocabulary id = {}", wordId, user.getName(), vocabId);
-        Word word = vocabularyService.getWordExplanation(createOwnerId(user), vocabId, wordId);
-        WordResponse wordResponse = toWordResponse(word);
-        return new ResponseEntity<>(wordResponse, HttpStatus.OK);
+        return ResponseEntity.ok(toWordResponse(explanationsService.getWordExplanation(wordId)));
     }
 
-    @PostMapping(value = "/{vocabId}/explanations")
+    @PostMapping
     public ResponseEntity<WordResponse> addExplanation(Principal user,
-                                                       @PathVariable("vocabId") int vocabId,
-                                                       @Valid @RequestBody WordRequest wordRequest, UriComponentsBuilder ucBuilder) {
+                                                       @Valid @RequestBody WordRequest request, UriComponentsBuilder builder) {
+        log.info("Adding word explanation globally for lemma = {} by user = {}", request.getLemma(), user.getName());
 
-        LOG.info("Adding a new word explanation for the user = {}, vocabulary id = {}", user.getName(), vocabId);
-
-        Word entity = toEntity(wordRequest);
-        Word wordAdded = vocabularyService.addWordExplanation(createOwnerId(user), vocabId, entity);
-
+        Word added = explanationsService.addWordExplanation(toEntity(request));
         HttpHeaders headers = new HttpHeaders();
-        headers.setLocation(ucBuilder
-                .path("/vocabularies/{vocabId}/explanations/{wordId}")
-                .buildAndExpand(vocabId, wordAdded.getId())
-                .toUri()
-        );
-        WordResponse wordResponse = toWordResponse(wordAdded);
-        return new ResponseEntity<>(wordResponse, headers, HttpStatus.CREATED);
+        headers.setLocation(builder.path("/explanations/{wordId}").buildAndExpand(added.getId()).toUri());
+        return new ResponseEntity<>(toWordResponse(added), headers, HttpStatus.CREATED);
     }
 
-    @PutMapping(value = "/{vocabId}/explanations")
+    @PutMapping("/{wordId}")
     public ResponseEntity<WordResponse> updateExplanation(Principal user,
-                                                          UriComponentsBuilder ucBuilder,
-                                                          @PathVariable("vocabId") int vocabId,
-                                                          @Valid @RequestBody WordEditRequest wordRequest) {
+                                                          @PathVariable int wordId, @Valid @RequestBody WordEditRequest request) {
+        log.info("Updating word explanation globally with ID = {} by user = {}", wordId, user.getName());
 
-        LOG.info("Update a word explanation for the user = {}, vocabulary id = {}", user.getName(), vocabId);
-
-        Word entity = toEntity(wordRequest.getWordId(), wordRequest)
-                .withId(wordRequest.getWordId());
-
-        Word wordUpdated = vocabularyService.updateWordExplanation(createOwnerId(user), vocabId, entity);
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setLocation(ucBuilder
-                .path("/vocabularies/{vocabId}/explanations/{wordId}")
-                .buildAndExpand(vocabId, entity.getId())
-                .toUri()
-        );
-        WordResponse wordResponse = toWordResponse(wordUpdated);
-        return new ResponseEntity<>(wordResponse, headers, HttpStatus.OK);
+        Word updated = explanationsService.updateWordExplanation(toEntity(wordId, request));
+        return ResponseEntity.ok(toWordResponse(updated));
     }
 
-    @DeleteMapping(value = "/{vocabId}/explanations/{wordId}")
+    @DeleteMapping("/{wordId}")
     public ResponseEntity<Void> deleteExplanationPermanently(Principal user,
-                                                             @PathVariable("vocabId") int vocabId,
-                                                             @PathVariable("wordId") int wordId) {
-        LOG.info("Removing a word explanation = {} for the user = {}, vocabulary id = {}", wordId, user.getName(), vocabId);
+                                                             @PathVariable int wordId) {
+        log.info("Deleting word explanation globally with ID = {} for user = {}", wordId, user.getName());
 
-        vocabularyService.deleteWordExplanationPermanently(createOwnerId(user), vocabId, wordId);
-
-        return ResponseEntity
-                .noContent()
-                .build();
+        try {
+            // todo clarify how full word deletion process in core lib
+            if (!explanationsService.deleteWordExplanationPermanently(wordId)) {
+                log.warn("Could not delete word explanation with ID = {}", wordId);
+                return ResponseEntity.status(HttpStatus.CONFLICT).build();
+            }
+            return ResponseEntity.noContent().build();
+        } catch (RuntimeException exception) {
+            log.error("Failed to delete word explanation with ID = {}", wordId, exception);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     private Word toEntity(WordRequest wordRequest) {
@@ -112,17 +88,17 @@ public class ExplanationsController extends HttpServlet {
         return word;
     }
 
-    private Word toEntity(int wordId, WordEditRequest wordRequest) {
+    private Word toEntity(int wordId, WordEditRequest editRequest) {
         Word word = new Word(
                 wordId,
-                wordRequest.getLemma(),
-                wordRequest.getExplanation().getPartOfSpeech(),
-                wordRequest.getTranscription(),
-                wordRequest.getExplanation().getMeaning(),
-                wordRequest.getExplanation().getLevel()
+                editRequest.getLemma(),
+                editRequest.getExplanation().getPartOfSpeech(),
+                editRequest.getTranscription(),
+                editRequest.getExplanation().getMeaning(),
+                editRequest.getExplanation().getLevel()
         );
-        word.setStrSentences(wordRequest.getExplanation().getInContext());
-        word.setCollocations(wordRequest.getExplanation().getCollocations());
+        word.setStrSentences(editRequest.getExplanation().getInContext());
+        word.setCollocations(editRequest.getExplanation().getCollocations());
         return word;
     }
 
@@ -139,10 +115,6 @@ public class ExplanationsController extends HttpServlet {
                         .inContext(word.getStrSentences())
                         .build()
         );
-    }
-
-    private static OwnerId createOwnerId(Principal user) {
-        return new OwnerId(user.getName(), "class");
     }
 
 }

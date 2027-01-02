@@ -1,45 +1,39 @@
-const vocabulariesAPI = import.meta.env.VITE_BACKEND_API + "/vocabularies";
+const explanationsAPI = import.meta.env.VITE_BACKEND_API + "/explanations";
 
-export function fetchExplanation(vocabId, wordId) {
-    let headers = new Headers();
-    headers.append('Content-Type', 'application/json');
-
-    let initObject = {
-        method: 'GET', headers: headers,
-    };
-
-    let getRequest = new Request(vocabulariesAPI + "/" + vocabId + "/explanations/" + wordId, initObject);
-    return fetch(getRequest)
-        .catch(err => { console.error("HTTP error: ", err); throw err; });
+export function fetchExplanation(wordId) {
+    return fetch(`${explanationsAPI}/${wordId}`)
+        .catch(err => {
+            console.error("HTTP error: ", err);
+            throw err;
+        });
 }
 
-export function addExplanation(vocabId, wordData) {
-
-    let headers = new Headers();
-    headers.append('Content-Type', 'application/json');
-
-    let initObject = {
+export function addExplanation(wordData) {
+    return fetch(explanationsAPI, {
         method: 'POST',
-        headers: headers,
+        headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(wordData),
-    };
-    let createRequest = new Request(vocabulariesAPI + "/" + vocabId + "/explanations", initObject);
-    return fetch(createRequest)
-        .catch(err => { console.error("HTTP error: ", err); throw err; });
+    }).catch(err => {
+        console.error("HTTP error: ", err);
+        throw err;
+    });
 }
 
-export function editExplanation(vocabId, wordData) {
-
-    let headers = new Headers();
-    headers.append('Content-Type', 'application/json');
-
-    let initObject = {
+export function editExplanation(wordId, wordData) {
+    return fetch(`${explanationsAPI}/${wordId}`, {
         method: 'PUT',
-        headers: headers,
+        headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(wordData),
-    };
+    }).catch(err => {
+        console.error("HTTP error: ", err);
+        throw err;
+    });
+}
 
-    let updateRequest = new Request(vocabulariesAPI + "/" + vocabId + "/explanations", initObject);
-    return fetch(updateRequest)
-        .catch(err => { console.error("HTTP error: ", err); throw err; });
+export function deleteExplanation(wordId) {
+    return fetch(`${explanationsAPI}/${wordId}`, {method: 'DELETE'})
+        .catch(err => {
+            console.error("HTTP error: ", err);
+            throw err;
+        });
 }

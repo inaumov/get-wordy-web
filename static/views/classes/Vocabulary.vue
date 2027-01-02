@@ -4,6 +4,7 @@ import RenameModal from "@/components/modal/RenameModal.vue";
 import WordsheetTable from "@/components/classes/WordsheetTable.vue";
 import DeleteModal from "@/components/modal/DeleteModal.vue";
 import ConfirmationModal from "@/components/modal/ConfirmationModal.vue";
+import InformationModal from "@/components/modal/InformationModal.vue";
 
 import {
   getVocabulary,
@@ -15,6 +16,8 @@ import {
 } from '@/js/classes-api.js';
 import {formatDateTime} from "@/js/utils.js";
 import DataState from "@/components/DataState.vue";
+import {useAuth} from '@/js/auth-check.js';
+import {useRouter, useRoute} from "vue-router";
 
 export default {
   components: {
@@ -22,10 +25,21 @@ export default {
     RenameModal,
     DeleteModal,
     ConfirmationModal,
+    InformationModal,
     WordsheetTable,
     DataState
   },
   props: ['classId', 'vocabId'],
+  setup() {
+    const router = useRouter();
+    const route = useRoute();
+
+    return {
+      router,
+      route,
+      ...useAuth()
+    };
+  },
   data() {
     return {
       name: '',
@@ -39,7 +53,32 @@ export default {
   },
   methods: {
     formatDateTime,
-    async getData() {
+    async initialize() {
+      const wordId = Number(this.route.query.addWordId);
+      if (Number.isInteger(wordId) && wordId > 0) {
+        try {
+          const response = await addToVocabulary(this.classId, this.vocabId, wordId);
+          if (!response?.ok) {
+            this.showManualAddNotice();
+          } else {
+            await this.router.replace({
+              query: {} // This preserves the current path and removes all query parameters.
+            });
+          }
+        } catch (error) {
+          console.error('Failed to attach a word to vocabulary:', error);
+          this.showManualAddNotice();
+        }
+      }
+      await this.loadVocabulary();
+    },
+    showManualAddNotice() {
+      this.$refs.informationModal.open({
+        title: 'Word was not added to this vocabulary',
+        message: 'The word explanation was created, but it could not be attached to this vocabulary. You can add a word manually using Search.'
+      });
+    },
+    async loadVocabulary() {
       this.loadState = 'loading';
       try {
         const response = await getVocabulary(this.classId, this.vocabId);
@@ -141,8 +180,8 @@ export default {
       });
     },
   },
-  mounted() {
-    this.getData()
+  async mounted() {
+    await this.initialize();
   },
   computed: {
     hasNoWords() {
@@ -163,8 +202,8 @@ export default {
     </router-link>
   </div>
 
-  <DataState v-if="loadState === 'loading'" state="loading" title="Loading class vocabulary…" />
-  <DataState v-else-if="loadState === 'error'" state="error" title="Class vocabulary could not be loaded" />
+  <DataState v-if="loadState === 'loading'" state="loading" title="Loading class vocabulary…"/>
+  <DataState v-else-if="loadState === 'error'" state="error" title="Class vocabulary could not be loaded"/>
 
   <div v-else class="">
 
@@ -202,10 +241,14 @@ export default {
           </button>
 
           <ul class="dropdown-menu">
-            <li>
-              <a class="dropdown-item" href="#" @click.prevent="addToLibrary">
-                Add to library
-              </a>
+
+            <li v-if="permissions?.includes('P_MANAGE_LEMMA')">
+              <router-link
+                  :to="{name: 'add-explanation', params: {classId: this.classId, vocabId: this.vocabId}}"
+                  class="dropdown-item"
+              >
+                Add lemma manually
+              </router-link>
             </li>
 
             <li>
@@ -233,13 +276,14 @@ export default {
     </div>
 
     <search class="p-4" :on-add-to-vocabulary="handleAddToVocabulary" :vocab-word-ids="this.ids"/>
-    <DataState v-if="hasNoWords" state="empty" title="No words in this class vocabulary" message="Add words to make them available to the class" />
+    <DataState v-if="hasNoWords" state="empty" title="No words in this class vocabulary"
+               message="Add words to make them available to the class"/>
     <wordsheet-table v-else class="p-4 pt-5" v-bind="{items: this.wordsList}">
       <template #actions="{ row }">
-        <router-link
-            :to="{ name: 'edit-explanation', params: { vocabId: vocabId, wordId: row?.wordId } }"
-            class="btn btn-md"
-            title="Edit word explanation"
+        <router-link v-if="permissions?.includes('P_MANAGE_LEMMA')"
+                     :to="{ name: 'edit-explanation', params: { classId: this.classId, vocabId: this.vocabId, wordId: row?.wordId}}"
+                     class="btn btn-md"
+                     title="Edit lemma"
         >
           <i class="bi bi-pencil-square"></i>
         </router-link>
@@ -257,10 +301,10 @@ export default {
 
     <!-- submit -->
     <div class="d-flex justify-content-end p-4">
-        <button type="button" class="btn btn-primary border btn-md" v-on:click="shareAction()"
-        :disabled="hasNoWords">
-          {{ this.isShared === false ? 'Share' : 'Stop sharing' }}
-        </button>
+      <button type="button" class="btn btn-primary border btn-md" v-on:click="shareAction()"
+              :disabled="hasNoWords">
+        {{ this.isShared === false ? 'Share' : 'Stop sharing' }}
+      </button>
     </div>
 
     <RenameModal
@@ -277,6 +321,7 @@ export default {
         :on-submit="deleteVocabulary"
     />
     <ConfirmationModal ref="confirmationModal"/>
+    <InformationModal ref="informationModal"/>
 
   </div>
 </template>
